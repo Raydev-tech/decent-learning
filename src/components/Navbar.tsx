@@ -20,7 +20,7 @@ import {
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
-  "https://backend-dlearning.onrender.com";
+  "https://database-dlearning.onrender.com";
 
 const navLinks = [
   { label: "Home", href: "/" },

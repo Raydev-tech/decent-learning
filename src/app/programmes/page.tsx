@@ -154,8 +154,10 @@ export default function ProgrammesPage() {
         <section className="section">
           <div className="container">
             {/* Search and level filters */}
-            <div
-              data-aos="fade-up"
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -241,11 +243,13 @@ export default function ProgrammesPage() {
                   <option value="Intermediate">Intermediate</option>
                 </select>
               </div>
-            </div>
+            </motion.div>
 
             {/* Category filters */}
-            <div
-              data-aos="fade-up"
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.1 }}
               style={{
                 display: "flex",
                 flexWrap: "wrap",
@@ -278,7 +282,7 @@ export default function ProgrammesPage() {
                   {item}
                 </button>
               ))}
-            </div>
+            </motion.div>
 
             {/* Results heading */}
             <div
@@ -396,7 +400,13 @@ export default function ProgrammesPage() {
         {/* CALL TO ACTION */}
         <section className="cta-section">
           <div className="container">
-            <div className="cta-card" data-aos="zoom-in">
+            <motion.div
+              className="cta-card"
+              initial={{ opacity: 0, scale: 0.97 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5 }}
+            >
               <div>
                 <div
                   className="eyebrow"
@@ -416,7 +426,7 @@ export default function ProgrammesPage() {
               <Link href="/contact" className="primary-btn">
                 Get Guidance <ArrowRight size={17} />
               </Link>
-            </div>
+            </motion.div>
           </div>
         </section>
       </main>
