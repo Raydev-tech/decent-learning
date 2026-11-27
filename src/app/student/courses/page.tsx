@@ -26,7 +26,11 @@ type Lesson = {
   videoUrl?: string;
 };
 
+<<<<<<<<< Temporary merge branch 1
+type Course = {
+=========
 type ApiCourse = {
+>>>>>>>>> Temporary merge branch 2
   _id: string;
   title: string;
   slug: string;
@@ -53,11 +57,16 @@ type CoursesResponse = {
   message?: string;
   count?: number;
   data?: ApiCourse[];
+>>>>>>>>> Temporary merge branch 2
 };
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
+<<<<<<<<< Temporary merge branch 1
+  "https://decent-learning-bacend.onrender.com"
+=========
   "https://database-dlearning.onrender.com"
+>>>>>>>>> Temporary merge branch 2
 ).replace(/\/+$/, "");
 
 const API_URL = API_BASE.endsWith("/api")
@@ -234,6 +243,16 @@ export default function StudentCoursesPage() {
 
   const filteredCourses = useMemo(() => {
     return courses.filter((course) => {
+<<<<<<<<< Temporary merge branch 1
+      const matchesSearch = `
+        ${course.title}
+        ${course.category}
+        ${course.description}
+        ${course.instructor}
+      `
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase().trim());
+=========
       const search = searchQuery.toLowerCase().trim();
 
       const matchesSearch = [
@@ -245,6 +264,7 @@ export default function StudentCoursesPage() {
         .join(" ")
         .toLowerCase()
         .includes(search);
+>>>>>>>>> Temporary merge branch 2
 
       const matchesStatus =
         selectedFilter === "All Courses" ||
@@ -256,7 +276,16 @@ export default function StudentCoursesPage() {
 
       return matchesSearch && matchesStatus && matchesCategory;
     });
+<<<<<<<<< Temporary merge branch 1
+  }, [
+    courses,
+    searchQuery,
+    selectedFilter,
+    selectedCategory,
+  ]);
+=========
   }, [courses, searchQuery, selectedFilter, selectedCategory]);
+>>>>>>>>> Temporary merge branch 2
 
   const inProgressCount = courses.filter(
     (course) => course.status === "In progress"
@@ -271,6 +300,21 @@ export default function StudentCoursesPage() {
   ).length;
 
   const totalLessonsCompleted = courses.reduce(
+<<<<<<<<< Temporary merge branch 1
+    (total, course) => {
+      return total + (Number(course.completedLessons) || 0);
+    },
+    0
+  );
+
+  // Select an icon based on course category.
+  function getCourseIcon(category: string) {
+    const value = category.toLowerCase();
+
+    if (value.includes("security")) {
+      return ShieldCheck;
+    }
+=========
     (total, course) => total + course.completedLessons,
     0
   );
@@ -279,6 +323,7 @@ export default function StudentCoursesPage() {
     const value = category.toLowerCase();
 
     if (value.includes("security")) return ShieldCheck;
+>>>>>>>>> Temporary merge branch 2
 
     if (
       value.includes("blockchain") ||
@@ -294,10 +339,23 @@ export default function StudentCoursesPage() {
 
   return (
     <div className="min-h-screen bg-[#F4F8FF] text-slate-800">
+<<<<<<<<< Temporary merge branch 1
+
+      {/* Mobile menu button */}
+      <button
+        type="button"
+        onClick={() => setMenuOpen(!menuOpen)}
+        aria-label={
+          menuOpen
+            ? "Close navigation menu"
+            : "Open navigation menu"
+        }
+=========
       <button
         type="button"
         onClick={() => setMenuOpen(!menuOpen)}
         aria-label="Toggle navigation"
+>>>>>>>>> Temporary merge branch 2
         className="fixed left-4 top-4 z-50 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#0A66EC] shadow-lg lg:hidden"
       >
         {menuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -313,6 +371,11 @@ export default function StudentCoursesPage() {
       )}
 
       <div className="flex min-h-screen">
+<<<<<<<<< Temporary merge branch 1
+
+        {/* Sidebar */}
+=========
+>>>>>>>>> Temporary merge branch 2
         <aside
           className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-blue-100 bg-white px-5 py-7 transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
             menuOpen ? "translate-x-0" : "-translate-x-full"
@@ -323,7 +386,11 @@ export default function StudentCoursesPage() {
             onClick={() => setMenuOpen(false)}
             className="mb-10 flex items-center gap-3"
           >
+<<<<<<<<< Temporary merge branch 1
+            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-[#0A66EC] text-white">
+=========
             <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-[#0A66EC]">
+>>>>>>>>> Temporary merge branch 2
               <img
                 src="/dlogo.jpeg"
                 alt="Decent Learning logo"
@@ -362,7 +429,17 @@ export default function StudentCoursesPage() {
                 >
                   <Icon size={19} />
                   <span>{item.label}</span>
+<<<<<<<<< Temporary merge branch 1
+
+                  {active && (
+                    <ChevronRight
+                      className="ml-auto"
+                      size={17}
+                    />
+                  )}
+=========
                   {active && <ChevronRight className="ml-auto" size={17} />}
+>>>>>>>>> Temporary merge branch 2
                 </Link>
               );
             })}
@@ -372,7 +449,15 @@ export default function StudentCoursesPage() {
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
               <Trophy size={22} />
             </div>
+<<<<<<<<< Temporary merge branch 1
+
+            <h3 className="font-bold">
+              Your next achievement
+            </h3>
+
+=========
             <h3 className="font-bold">Your next achievement</h3>
+>>>>>>>>> Temporary merge branch 2
             <p className="mt-2 text-sm leading-6 text-blue-50">
               Complete your courses, practise your skills and build projects
               for your portfolio.
@@ -387,6 +472,11 @@ export default function StudentCoursesPage() {
         </aside>
 
         <main className="min-w-0 flex-1 px-4 pb-10 pt-20 sm:px-7 lg:px-10 lg:pt-9">
+<<<<<<<<< Temporary merge branch 1
+
+          {/* Header */}
+=========
+>>>>>>>>> Temporary merge branch 2
           <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="pl-12 lg:pl-0">
               <p className="text-sm font-medium text-slate-500">
@@ -396,8 +486,13 @@ export default function StudentCoursesPage() {
                 My Courses
               </h2>
               <p className="mt-2 text-sm leading-6 text-slate-500">
+<<<<<<<<< Temporary merge branch 1
+                Manage your courses, continue lessons and
+                review your progress.
+=========
                 Explore published courses, open lessons and track your local
                 learning progress.
+>>>>>>>>> Temporary merge branch 2
               </p>
             </div>
 
@@ -455,17 +550,57 @@ export default function StudentCoursesPage() {
             </div>
           </section>
 
+<<<<<<<<< Temporary merge branch 1
+          {/* Additional learning statistics */}
+          <section className="mb-8 rounded-2xl border border-blue-100 bg-white p-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-slate-500">
+                  Lessons completed
+                </p>
+
+                <p className="mt-2 text-2xl font-extrabold text-slate-900">
+                  {totalLessonsCompleted}
+                </p>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#0A66EC]">
+                <CheckCircle2 size={24} />
+              </div>
+            </div>
+          </section>
+
+          {/* Search and filters */}
+=========
+>>>>>>>>> Temporary merge branch 2
           <section className="mb-8 rounded-2xl border border-blue-100 bg-white p-5 sm:p-6">
             <div className="mb-5">
+<<<<<<<<< Temporary merge branch 1
+              <h3 className="font-extrabold text-slate-900">
+                Find your course
+              </h3>
+
+=========
               <h3 className="font-extrabold text-slate-900">Find your course</h3>
+>>>>>>>>> Temporary merge branch 2
               <p className="mt-1 text-sm text-slate-500">
                 Search by course name or filter your learning library.
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_220px]">
+<<<<<<<<< Temporary merge branch 1
+
+              <label className="flex items-center gap-3 rounded-xl border border-blue-100 px-4 py-3 transition focus-within:border-[#0A66EC] focus-within:ring-2 focus-within:ring-blue-100">
+                <Search
+                  size={19}
+                  className="shrink-0 text-slate-400"
+                />
+
+=========
               <label className="flex items-center gap-3 rounded-xl border border-blue-100 px-4 py-3 focus-within:border-[#0A66EC] focus-within:ring-2 focus-within:ring-blue-100">
                 <Search size={19} className="shrink-0 text-slate-400" />
+>>>>>>>>> Temporary merge branch 2
                 <input
                   type="search"
                   value={searchQuery}
@@ -529,6 +664,37 @@ export default function StudentCoursesPage() {
               </button>
             </div>
 
+<<<<<<<<< Temporary merge branch 1
+            {/* Loading */}
+            {loading ? (
+              <div className="rounded-2xl border border-blue-100 bg-white px-6 py-16 text-center">
+                <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-[#0A66EC]" />
+
+                <p className="mt-4 text-sm font-semibold text-slate-600">
+                  Loading your courses...
+                </p>
+              </div>
+
+            ) : error ? (
+
+              /* Error */
+              <div className="rounded-2xl border border-red-100 bg-white px-6 py-12 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+                  <X size={26} />
+                </div>
+
+                <h4 className="mt-4 text-lg font-bold text-slate-900">
+                  Unable to load courses
+                </h4>
+
+                <p className="mt-2 text-sm text-red-500">
+                  {error}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+=========
             {loading ? (
               <div className="rounded-2xl border border-blue-100 bg-white px-6 py-16 text-center">
                 <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-[#0A66EC]" />
@@ -546,12 +712,20 @@ export default function StudentCoursesPage() {
                 <button
                   type="button"
                   onClick={fetchCourses}
+>>>>>>>>> Temporary merge branch 2
                   className="mt-5 rounded-xl bg-[#0A66EC] px-5 py-3 text-sm font-bold text-white"
                 >
                   Try again
                 </button>
               </div>
+<<<<<<<<< Temporary merge branch 1
+
             ) : filteredCourses.length > 0 ? (
+
+              /* Real course cards */
+=========
+            ) : filteredCourses.length > 0 ? (
+>>>>>>>>> Temporary merge branch 2
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
                 {filteredCourses.map((course) => {
                   const Icon = getCourseIcon(course.category);
@@ -561,7 +735,14 @@ export default function StudentCoursesPage() {
                       key={course._id}
                       className="group overflow-hidden rounded-2xl border border-blue-100 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-100/70"
                     >
+<<<<<<<<< Temporary merge branch 1
+
+                      {/* Course image */}
                       <div className="relative flex h-36 items-center justify-center overflow-hidden bg-gradient-to-br from-[#0A66EC] to-[#91B8F7]">
+
+=========
+                      <div className="relative flex h-36 items-center justify-center overflow-hidden bg-gradient-to-br from-[#0A66EC] to-[#91B8F7]">
+>>>>>>>>> Temporary merge branch 2
                         {course.image ? (
                           <img
                             src={course.image}
@@ -569,10 +750,18 @@ export default function StudentCoursesPage() {
                             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                           />
                         ) : (
+<<<<<<<<< Temporary merge branch 1
+                          <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-white/30 bg-white/20 text-white backdrop-blur-sm">
+                            <Icon size={39} />
+                          </div>
+                        )}
+
+=========
                           <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-white/30 bg-white/20 text-white">
                             <Icon size={39} />
                           </div>
                         )}
+>>>>>>>>> Temporary merge branch 2
                       </div>
 
                       <div className="p-5">
@@ -596,6 +785,11 @@ export default function StudentCoursesPage() {
                         <p className="mt-3 text-xs text-slate-400">
                           Instructor: {course.instructor}
                         </p>
+
+                        {/* Duration */}
+                        <p className="mt-2 text-xs text-slate-400">
+                          Duration: {course.duration || "Self-paced"}
+                        </p>
                         <p className="mt-2 text-xs text-slate-400">
                           Duration: {course.duration}
                         </p>
@@ -603,8 +797,22 @@ export default function StudentCoursesPage() {
                           {course.totalLessons} lessons
                         </p>
 
+                        {/* Duration */}
+                        <p className="mt-2 text-xs text-slate-400">
+                          Duration: {course.duration || "Self-paced"}
+                        </p>
+
+                        {/* Progress */}
                         <div className="mt-5 flex items-center justify-between gap-3 text-sm">
+<<<<<<<<< Temporary merge branch 1
+
+                          <span className="text-slate-500">
+                            Your progress
+                          </span>
+
+=========
                           <span className="text-slate-500">Your progress</span>
+>>>>>>>>> Temporary merge branch 2
                           <span className="font-extrabold text-[#0A66EC]">
                             {course.progress}%
                           </span>
@@ -613,13 +821,24 @@ export default function StudentCoursesPage() {
                         <div className="mt-3 h-2 overflow-hidden rounded-full bg-blue-50">
                           <div
                             className="h-full rounded-full bg-[#0A66EC] transition-all duration-500"
+<<<<<<<<< Temporary merge branch 1
+                            style={{
+                              width: `${course.progress}%`,
+                            }}
+=========
                             style={{ width: `${course.progress}%` }}
+>>>>>>>>> Temporary merge branch 2
                           />
                         </div>
 
                         <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500">
                           <span>
+<<<<<<<<< Temporary merge branch 1
+                            {course.completedLessons}/
+                            {course.totalLessons} lessons
+=========
                             {course.completedLessons}/{course.totalLessons} lessons
+>>>>>>>>> Temporary merge branch 2
                           </span>
                           <span
                             className={`font-semibold ${
@@ -634,6 +853,10 @@ export default function StudentCoursesPage() {
                           </span>
                         </div>
 
+<<<<<<<<< Temporary merge branch 1
+                        {/* Learning room */}
+=========
+>>>>>>>>> Temporary merge branch 2
                         <Link
                           href={`/student/learn/${encodeURIComponent(course.slug)}`}
                           className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1]"
@@ -652,14 +875,53 @@ export default function StudentCoursesPage() {
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-blue-200 bg-white px-6 py-14 text-center">
+<<<<<<<<< Temporary merge branch 1
+
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0A66EC]">
+                  <Search size={26} />
+                </div>
+
+                <h4 className="mt-4 text-lg font-bold text-slate-900">
+                  {courses.length === 0
+                    ? "You haven't enrolled in any courses yet"
+=========
                 <Search size={26} className="mx-auto text-[#0A66EC]" />
                 <h4 className="mt-4 text-lg font-bold text-slate-900">
                   {courses.length === 0
                     ? "No published courses are available yet"
+>>>>>>>>> Temporary merge branch 2
                     : "No courses match your filters"}
                 </h4>
                 <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
                   {courses.length === 0
+<<<<<<<<< Temporary merge branch 1
+                    ? "Explore our programmes and enrol in your first course to start learning."
+                    : "Try another search term or reset the filters to see all your courses."}
+                </p>
+
+                {courses.length === 0 ? (
+                  <Link
+                    href="/programmes"
+                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1]"
+                  >
+                    Explore programmes
+                    <ArrowRight size={16} />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setSelectedFilter("All Courses");
+                      setSelectedCategory("All Categories");
+                    }}
+                    className="mt-5 rounded-xl bg-[#0A66EC] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1]"
+                  >
+                    Reset filters
+                  </button>
+                )}
+
+=========
                     ? "Published courses will appear here when they are added by an instructor."
                     : "Try another search term or reset the filters."}
                 </p>
@@ -674,6 +936,7 @@ export default function StudentCoursesPage() {
                 >
                   Reset filters
                 </button>
+>>>>>>>>> Temporary merge branch 2
               </div>
             )}
           </section>
@@ -688,9 +951,17 @@ export default function StudentCoursesPage() {
                   <h3 className="font-extrabold text-slate-900">
                     Ready to learn something new?
                   </h3>
+<<<<<<<<< Temporary merge branch 1
+
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
+                    Explore programmes in frontend development,
+                    cybersecurity, blockchain, Web3 and other
+                    technology fields.
+=========
                   <p className="mt-2 text-sm leading-6 text-slate-500">
                     Explore our programmes and find the next skill you want to
                     develop.
+>>>>>>>>> Temporary merge branch 2
                   </p>
                 </div>
               </div>
@@ -698,12 +969,57 @@ export default function StudentCoursesPage() {
                 href="/programmes"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-sm font-bold text-white hover:bg-[#185EC1]"
               >
+<<<<<<<<< Temporary merge branch 1
+                Explore programmes
+                <ArrowRight size={16} />
+=========
                 Explore programmes <ArrowRight size={17} />
+>>>>>>>>> Temporary merge branch 2
               </Link>
             </div>
           </section>
+<<<<<<<<< Temporary merge branch 1
+
+=========
+>>>>>>>>> Temporary merge branch 2
         </main>
       </div>
     </div>
   );
 }
+<<<<<<<<< Temporary merge branch 1
+
+// Summary card component.
+type SummaryCardProps = {
+  title: string;
+  value: string;
+  icon: typeof BookOpen;
+};
+
+function SummaryCard({
+  title,
+  value,
+  icon: Icon,
+}: SummaryCardProps) {
+  return (
+    <article className="rounded-2xl border border-blue-100 bg-white p-5 transition hover:shadow-md hover:shadow-blue-100/70">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium text-slate-500">
+            {title}
+          </p>
+
+          <p className="mt-3 text-3xl font-extrabold text-slate-900">
+            {value}
+          </p>
+        </div>
+
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#0A66EC]">
+          <Icon size={21} />
+        </div>
+      </div>
+    </article>
+  );
+}
+=========
+>>>>>>>>> Temporary merge branch 2
