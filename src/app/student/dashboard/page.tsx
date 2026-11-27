@@ -807,38 +807,6 @@ export default function StudentDashboardPage() {
             </div>
           </section>
 
-          {/* STATISTICS */}
-
-          <section className="mb-9 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
-              icon={BookOpen}
-              title="Enrolled Courses"
-              value={String(statistics.totalCourses)}
-              description="Courses in your learning list"
-            />
-
-            <StatCard
-              icon={CheckCircle2}
-              title="Lessons Completed"
-              value={String(totalCompletedLessons)}
-              description="Across your enrolled courses"
-            />
-
-            <StatCard
-              icon={Target}
-              title="Average Progress"
-              value={`${averageProgress}%`}
-              description="Your overall course progress"
-            />
-
-            <StatCard
-              icon={Trophy}
-              title="Completed Courses"
-              value={String(statistics.completedCourses)}
-              description="Courses with all lessons completed"
-            />
-          </section>
-
           {/* ALL PUBLISHED COURSES */}
 
           <section className="mb-9">
