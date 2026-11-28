@@ -1,5 +1,7 @@
+
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -17,11 +19,81 @@ import {
   Video,
   Wallet,
   Zap,
+  AlertCircle,
 } from "lucide-react";
 
 import CourseCard, { type Course } from "../components/CourseCard";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+
+// =====================================
+// API CONFIGURATION
+// =====================================
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://database-dlearning.onrender.com";
+
+const CLEAN_API_BASE = API_BASE.replace(/\/+$/, "");
+
+const API_URL = CLEAN_API_BASE.endsWith("/api")
+  ? CLEAN_API_BASE
+  : `${CLEAN_API_BASE}/api`;
+
+// =====================================
+// TYPES
+// =====================================
+
+type BackendCourse = {
+  _id: string;
+  title: string;
+  slug: string;
+  description?: string;
+  category?: string;
+  level?: string;
+  image?: string;
+  instructor?: string;
+  duration?: string;
+  lessons?: {
+    _id?: string;
+    title: string;
+    description?: string;
+    videoUrl?: string;
+  }[];
+  isPublished?: boolean;
+  price?: string;
+};
+
+type CoursesResponse = {
+  success?: boolean;
+  message?: string;
+  data?: BackendCourse[] | { courses?: BackendCourse[] };
+  courses?: BackendCourse[];
+};
+
+// =====================================
+// COURSE RESPONSE HELPER
+// =====================================
+
+function extractCourses(result: CoursesResponse): BackendCourse[] {
+  if (Array.isArray(result.data)) {
+    return result.data;
+  }
+
+  if (Array.isArray(result.courses)) {
+    return result.courses;
+  }
+
+  if (result.data && Array.isArray(result.data.courses)) {
+    return result.data.courses;
+  }
+
+  return [];
+}
+
+// =====================================
+// CATEGORIES
+// =====================================
 
 const categories = [
   { name: "Web Development", icon: Code2, color: "#EAF2FF" },
@@ -34,96 +106,9 @@ const categories = [
   { name: "Career Development", icon: GraduationCap, color: "#F0F5FF" },
 ];
 
-const courses: Course[] = [
-  {
-    title: "Complete Frontend Web Development",
-    category: "Development",
-    description: "Learn to build responsive websites from the ground up.",
-    image:
-      "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=800&q=80",
-    lessons: 32,
-    level: "Beginner",
-    price: "Free to start",
-    slug: "frontend-development",
-  },
-  {
-    title: "JavaScript From Beginner to Advanced",
-    category: "Programming",
-    description: "Understand JavaScript through practical coding projects.",
-    image:
-      "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80",
-    lessons: 28,
-    level: "Beginner",
-    price: "Free to start",
-    slug: "javascript",
-  },
-  {
-    title: "Solidity and Blockchain Development",
-    category: "Web3",
-    description: "Build smart contracts and explore decentralised apps.",
-    image:
-      "https://images.unsplash.com/photo-1639762681485-074b7f938ba0?auto=format&fit=crop&w=800&q=80",
-    lessons: 24,
-    level: "Intermediate",
-    price: "Free to start",
-    slug: "solidity-blockchain",
-  },
-  {
-    title: "Smart Contract Security Fundamentals",
-    category: "Security",
-    description: "Learn common vulnerabilities and secure coding practices.",
-    image:
-      "https://images.unsplash.com/photo-1563013544-824ae1b704d3?auto=format&fit=crop&w=800&q=80",
-    lessons: 20,
-    level: "Intermediate",
-    price: "Free to start",
-    slug: "smart-contract-auditing",
-  },
-  {
-    title: "Cybersecurity for Beginners",
-    category: "Cybersecurity",
-    description: "Explore security fundamentals, threats and defence.",
-    image:
-      "https://images.unsplash.com/photo-1510511459019-5dda7724fd87?auto=format&fit=crop&w=800&q=80",
-    lessons: 22,
-    level: "Beginner",
-    price: "Free to start",
-    slug: "cybersecurity",
-  },
-  {
-    title: "Backend Development Fundamentals",
-    category: "Development",
-    description: "Learn APIs, server-side concepts and databases.",
-    image:
-      "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=800&q=80",
-    lessons: 26,
-    level: "Beginner",
-    price: "Free to start",
-    slug: "backend-development",
-  },
-  {
-    title: "Artificial Intelligence Essentials",
-    category: "Artificial Intelligence",
-    description: "Discover AI concepts and practical applications.",
-    image:
-      "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=800&q=80",
-    lessons: 18,
-    level: "Beginner",
-    price: "Free to start",
-    slug: "artificial-intelligence",
-  },
-  {
-    title: "Cloud Computing and DevOps",
-    category: "Cloud",
-    description: "Explore deployment, cloud infrastructure and automation.",
-    image:
-      "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=800&q=80",
-    lessons: 21,
-    level: "Intermediate",
-    price: "Free to start",
-    slug: "cloud-devops",
-  },
-];
+// =====================================
+// ANIMATION VARIANTS
+// =====================================
 
 const containerVariants = {
   hidden: {},
@@ -152,6 +137,10 @@ const sectionVariants = {
   },
 };
 
+// =====================================
+// LEARNING BENEFITS
+// =====================================
+
 const benefits = [
   {
     icon: BookOpen,
@@ -175,13 +164,126 @@ const benefits = [
   },
 ];
 
+// =====================================
+// HOMEPAGE
+// =====================================
+
 export default function HomePage() {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [coursesError, setCoursesError] = useState("");
+
+  // =====================================
+  // FETCH REAL COURSES FROM BACKEND
+  // =====================================
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchCourses() {
+      try {
+        const response = await fetch(`${API_URL}/courses`, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        let result: CoursesResponse;
+
+        try {
+          result = (await response.json()) as CoursesResponse;
+        } catch {
+          throw new Error(
+            "The server returned an invalid response. Please check your backend API."
+          );
+        }
+
+        if (!response.ok || result.success === false) {
+          throw new Error(
+            result.message || "Unable to load programmes."
+          );
+        }
+
+        const backendCourses = extractCourses(result);
+
+        const formattedCourses: Course[] = backendCourses
+          .filter(
+            (course) =>
+              course.isPublished === true &&
+              Boolean(course.slug)
+          )
+          .map((course) => ({
+            title: course.title || "Untitled Course",
+            category: course.category || "General",
+            description:
+              course.description ||
+              "Explore this learning programme and develop practical skills.",
+            image: course.image || "",
+            lessons: Array.isArray(course.lessons)
+              ? course.lessons.length
+              : 0,
+            level: course.level || "Beginner",
+            price: course.price || "Free to start",
+            slug: course.slug,
+          }));
+
+        if (!controller.signal.aborted) {
+          setCourses(formattedCourses);
+          setCoursesError("");
+        }
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.name === "AbortError"
+        ) {
+          return;
+        }
+
+        console.error("Homepage courses error:", error);
+
+        if (!controller.signal.aborted) {
+          setCoursesError(
+            error instanceof Error
+              ? error.message
+              : "Something went wrong while loading courses."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCoursesLoading(false);
+        }
+      }
+    }
+
+    void fetchCourses();
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  // =====================================
+  // RETRY COURSE REQUEST
+  // =====================================
+
+  const handleRetry = () => {
+    window.location.reload();
+  };
+
+  // =====================================
+  // RENDER
+  // =====================================
+
   return (
     <>
       <Navbar />
 
       <main className="decent-home">
         {/* HERO SECTION */}
+
         <section className="hero">
           <div className="container hero-grid">
             <motion.div
@@ -274,6 +376,7 @@ export default function HomePage() {
         </section>
 
         {/* CATEGORIES */}
+
         <section className="section">
           <div className="container">
             <motion.div
@@ -284,7 +387,9 @@ export default function HomePage() {
               viewport={{ once: true, amount: 0.2 }}
             >
               <div className="eyebrow">Explore your possibilities</div>
+
               <h2>Top Learning Categories</h2>
+
               <p>
                 Discover a learning path that matches your interests,
                 ambitions and career goals.
@@ -307,7 +412,9 @@ export default function HomePage() {
                     variants={itemVariants}
                   >
                     <Link
-                      href={`/programmes?category=${encodeURIComponent(category.name)}`}
+                      href={`/programmes?category=${encodeURIComponent(
+                        category.name
+                      )}`}
                       className="category-pill"
                     >
                       <span
@@ -327,6 +434,7 @@ export default function HomePage() {
         </section>
 
         {/* PROMOTIONAL BANNERS */}
+
         <section className="container" style={{ paddingBottom: 40 }}>
           <motion.div
             className="promo-grid"
@@ -386,6 +494,7 @@ export default function HomePage() {
         </section>
 
         {/* POPULAR COURSES */}
+
         <section
           className="section courses-section"
           style={{ background: "#FEFEFE" }}
@@ -407,7 +516,9 @@ export default function HomePage() {
             >
               <div>
                 <div className="eyebrow">Learn something new</div>
+
                 <h2>Popular Programmes</h2>
+
                 <p>
                   Start with the fundamentals, then progress to practical
                   projects and advanced skills.
@@ -419,26 +530,113 @@ export default function HomePage() {
               </Link>
             </motion.div>
 
-            <motion.div
-              className="course-grid"
-              variants={containerVariants}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.08 }}
-            >
-              {courses.map((course) => (
-                <motion.div
-                  key={course.slug}
-                  variants={itemVariants}
+            {/* COURSE LOADING */}
+
+            {coursesLoading && (
+              <div className="course-grid">
+                {[1, 2, 3, 4].map((item) => (
+                  <div
+                    key={item}
+                    className="animate-pulse overflow-hidden rounded-xl border border-slate-100 bg-white"
+                  >
+                    <div className="h-44 bg-slate-100" />
+
+                    <div className="space-y-3 p-4">
+                      <div className="h-4 w-3/4 rounded bg-slate-100" />
+                      <div className="h-3 w-full rounded bg-slate-100" />
+                      <div className="h-3 w-1/2 rounded bg-slate-100" />
+                      <div className="h-9 rounded bg-slate-100" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* COURSE ERROR */}
+
+            {!coursesLoading && coursesError && (
+              <div className="rounded-2xl border border-red-100 bg-red-50 p-6 text-center">
+                <AlertCircle
+                  size={35}
+                  className="mx-auto text-red-500"
+                />
+
+                <h3 className="mt-3 text-base font-bold text-slate-900">
+                  Unable to load programmes
+                </h3>
+
+                <p className="mt-2 break-words text-sm text-slate-600">
+                  {coursesError}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={handleRetry}
+                  className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-[#0A66EC] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#185EC1]"
                 >
-                  <CourseCard course={course} />
+                  Try Again
+                </button>
+              </div>
+            )}
+
+            {/* EMPTY COURSES */}
+
+            {!coursesLoading &&
+              !coursesError &&
+              courses.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-12 text-center">
+                  <BookOpen
+                    size={38}
+                    className="mx-auto text-[#0A66EC]"
+                  />
+
+                  <h3 className="mt-4 text-base font-extrabold text-slate-900">
+                    No programmes available yet
+                  </h3>
+
+                  <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+                    New learning programmes will appear here when
+                    instructors publish their courses.
+                  </p>
+
+                  <Link
+                    href="/programmes"
+                    className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0A66EC] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#185EC1]"
+                  >
+                    Explore Programmes
+                    <ArrowRight size={15} className="ml-2" />
+                  </Link>
+                </div>
+              )}
+
+            {/* REAL BACKEND COURSES */}
+
+            {!coursesLoading &&
+              !coursesError &&
+              courses.length > 0 && (
+                <motion.div
+                  className="course-grid"
+                  variants={containerVariants}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={{ once: true, amount: 0.08 }}
+                >
+                  {courses.slice(0, 8).map((course) => (
+                    <motion.div
+                      key={course.slug}
+                      variants={itemVariants}
+                      className="h-full min-w-0"
+                    >
+                      <CourseCard course={course} />
+                    </motion.div>
+                  ))}
                 </motion.div>
-              ))}
-            </motion.div>
+              )}
           </div>
         </section>
 
         {/* LEARNING BENEFITS */}
+
         <section
           className="section benefits-section"
           style={{ background: "#F4F8FF" }}
@@ -452,7 +650,9 @@ export default function HomePage() {
               viewport={{ once: true, amount: 0.2 }}
             >
               <div className="eyebrow">A better way to learn</div>
+
               <h2>Learning Built Around You</h2>
+
               <p>
                 Develop your skills with an approach that combines
                 learning, practice and continuous improvement.
@@ -506,6 +706,7 @@ export default function HomePage() {
         </section>
 
         {/* CALL TO ACTION */}
+
         <section className="cta-section">
           <div className="container">
             <motion.div
@@ -545,6 +746,7 @@ export default function HomePage() {
         </section>
 
         {/* RESPONSIVE BLUE THEME STYLES */}
+
         <style jsx global>{`
           .decent-home {
             --dl-primary: #0A66EC;
@@ -720,6 +922,19 @@ export default function HomePage() {
             background: #FEFEFE !important;
           }
 
+          .decent-home .courses-section .course-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            align-items: stretch;
+            gap: 24px;
+            width: 100%;
+          }
+
+          .decent-home .courses-section .course-grid > * {
+            min-width: 0;
+            height: 100%;
+          }
+
           .decent-home .benefits-section {
             background: #F4F8FF !important;
           }
@@ -755,6 +970,7 @@ export default function HomePage() {
           }
 
           /* TABLET */
+
           @media (max-width: 900px) {
             .decent-home .hero-grid {
               grid-template-columns: 1fr;
@@ -770,7 +986,7 @@ export default function HomePage() {
               grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
-            .decent-home .course-grid {
+            .decent-home .courses-section .course-grid {
               grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
@@ -780,6 +996,7 @@ export default function HomePage() {
           }
 
           /* MOBILE */
+
           @media (max-width: 600px) {
             .decent-home .hero {
               padding-top: 42px;
@@ -811,7 +1028,7 @@ export default function HomePage() {
             }
 
             .decent-home .category-grid,
-            .decent-home .course-grid,
+            .decent-home .courses-section .course-grid,
             .decent-home .promo-grid {
               grid-template-columns: 1fr;
             }
@@ -838,6 +1055,7 @@ export default function HomePage() {
           }
 
           /* ACCESSIBILITY: REDUCED MOTION */
+
           @media (prefers-reduced-motion: reduce) {
             .decent-home *,
             .decent-home *::before,
