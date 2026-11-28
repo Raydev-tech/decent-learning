@@ -1,89 +1,54 @@
+
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent, type CSSProperties } from "react";
+import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
+import { toast } from "react-hot-toast";
 import {
   ArrowRight,
   Eye,
   EyeOff,
   GraduationCap,
-  LockKeyhole,
-  Mail,
   User,
+  Mail,
+  Lock,
+  Loader2,
   CheckCircle2,
+  BookOpen,
+  ShieldCheck,
 } from "lucide-react";
 
-import { motion } from "framer-motion";
-import toast from "react-hot-toast";
+type AccountType = "student" | "instructor";
 
-const API_URL =
+const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ||
-  "https://database-dlearning.onrender.com";
-
-interface RegisterResponse {
-  success?: boolean;
-  message?: string;
-  token?: string;
-  data?: {
-    token?: string;
-    user?: {
-      id?: string;
-      fullName?: string;
-      email?: string;
-      role?: string;
-    };
-  };
-  user?: {
-    id?: string;
-    fullName?: string;
-    email?: string;
-    role?: string;
-  };
-}
+  "https://database-dlearning.onrender.com"
+)
+  .replace(/\/+$/, "")
+  .replace(/\/api$/, "");
 
 export default function RegisterPage() {
   const router = useRouter();
 
+  const [accountType, setAccountType] = useState<AccountType>("student");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [registrationComplete, setRegistrationComplete] = useState(false);
 
-  const [form, setForm] = useState({
-    fullName: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-    agree: false,
-  });
+  const isInstructor = accountType === "instructor";
 
-  function handleChange(event: ChangeEvent<HTMLInputElement>) {
-    const { name, value, type, checked } = event.target;
+  const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
 
-    setForm((previous) => ({
-      ...previous,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (loading) return;
-
-    const fullName = form.fullName.trim();
-    const email = form.email.trim().toLowerCase();
-    const password = form.password;
-
-    if (fullName.length < 2) {
-      toast.error("Please enter your full name.");
-      return;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      toast.error("Please enter a valid email address.");
+    if (!fullName.trim() || !email.trim() || !password || !confirmPassword) {
+      toast.error("Please fill in all fields.");
       return;
     }
 
@@ -93,685 +58,436 @@ export default function RegisterPage() {
     }
 
     if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-      toast.error("Use a password containing letters and numbers.");
+      toast.error("Password must contain letters and numbers.");
       return;
     }
 
-    if (password !== form.confirmPassword) {
-      toast.error("Your passwords do not match.");
+    if (password !== confirmPassword) {
+      toast.error("Passwords do not match.");
       return;
     }
 
-    if (!form.agree) {
-      toast.error("Please accept the Terms of Service and Privacy Policy.");
+    if (!acceptedTerms) {
+      toast.error("Please accept the Terms and Conditions.");
       return;
     }
 
     setLoading(true);
 
-    const toastId = toast.loading("Creating your account...");
-
     try {
-      const response = await fetch(`${API_URL}/api/auth/register`, {
+      // Each account type uses its own registration endpoint.
+      const endpoint = isInstructor
+        ? "/api/auth/create-instructor"
+        : "/api/auth/register";
+
+      const response = await fetch(`${API_URL}${endpoint}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          fullName,
-          email,
+          fullName: fullName.trim(),
+          email: email.trim().toLowerCase(),
           password,
         }),
       });
 
-      const result: RegisterResponse = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
-        toast.error(
-          result.message || "Unable to create your account.",
-          { id: toastId }
+      if (!response.ok || data.success === false) {
+        throw new Error(
+          data.message || data.error || "Registration failed. Please try again."
         );
-        return;
       }
 
-      const token = result.token || result.data?.token;
+      // Some registration controllers return a token immediately.
+      if (data.token) {
+        const returnedUser = data.user || data.instructor;
 
-      if (token) {
-        localStorage.setItem("token", token);
+        if (returnedUser) {
+          const returnedRole = returnedUser.role;
 
-        window.dispatchEvent(new Event("auth-changed"));
+          if (
+            returnedRole &&
+            returnedRole !== accountType
+          ) {
+            throw new Error("The account type returned by the server is incorrect.");
+          }
 
-        toast.success(
-          result.message || "Account created successfully!",
-          { id: toastId }
-        );
+          localStorage.setItem("token", data.token);
+          localStorage.setItem("user", JSON.stringify(returnedUser));
 
-        router.push("/student/dashboard");
-        return;
+          window.dispatchEvent(new Event("auth-changed"));
+
+          toast.success("Account created successfully!");
+
+          router.push(
+            isInstructor ? "/instructor" : "/student/dashboard"
+          );
+          return;
+        }
       }
 
-      // Registration succeeded but no token was returned.
+      // If the backend does not return a token, ask the user to log in.
+      setRegistrationComplete(true);
       toast.success(
-        result.message || "Account created successfully!",
-        { id: toastId }
+        isInstructor
+          ? "Instructor account created successfully!"
+          : "Student account created successfully!"
       );
-
-      setSuccess(true);
     } catch (error) {
-      console.error("Registration error:", error);
-
       toast.error(
-        "Unable to connect to the server. Please try again.",
-        { id: toastId }
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
       );
     } finally {
       setLoading(false);
     }
+  };
+
+  if (registrationComplete) {
+    return (
+      <main className="min-h-screen bg-[#F7FAFF] flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-xl shadow-blue-100/50 border border-blue-50">
+          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-green-50">
+            <CheckCircle2 className="h-11 w-11 text-green-600" />
+          </div>
+
+          <h1 className="text-2xl font-bold text-gray-900">
+            Registration Successful!
+          </h1>
+
+          <p className="mt-3 text-sm leading-6 text-gray-600">
+            Your {accountType} account has been created. You can now sign in
+            using your email address and password.
+          </p>
+
+          <Link
+            href="/login"
+            className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-6 py-3.5 font-semibold text-white transition hover:bg-[#185EC1]"
+          >
+            Continue to Login
+            <ArrowRight size={18} />
+          </Link>
+        </div>
+      </main>
+    );
   }
 
-  const inputStyle: CSSProperties = {
-    width: "100%",
-    padding: "14px 15px 14px 44px",
-    border: "1px solid #dce5e8",
-    borderRadius: "12px",
-    background: "#fff",
-    color: "#102a35",
-    outline: "none",
-    fontSize: "14px",
-    boxSizing: "border-box",
-  };
-
-  const labelStyle: CSSProperties = {
-    display: "block",
-    marginBottom: "8px",
-    color: "#183640",
-    fontWeight: 600,
-    fontSize: "13px",
-  };
-
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        background: "#FEFEFE",
-        color: "#102a35",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      {/* Header */}
-      <header
-        style={{
-          padding: "20px 6%",
-          background: "#fff",
-          borderBottom: "1px solid #e8eff1",
-        }}
-      >
-        <Link
-          href="/"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "10px",
-            color: "#102a35",
-            textDecoration: "none",
-            fontWeight: 800,
-            fontSize: "21px",
-          }}
-        >
-          <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-[#0A66EC] text-white">
-            <img
-              src="/dlogo.jpeg"
-              alt="Decent Learning logo"
-              className="h-full w-full object-cover"
-            />
-          </div>
+    <main className="min-h-screen bg-[#F7FAFF] px-4 py-10 sm:px-6 lg:py-14">
+      <div className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-blue-100/50 lg:grid-cols-2">
+        {/* Left section */}
+        <section className="relative hidden flex-col justify-between overflow-hidden bg-[#0A66EC] p-10 text-white lg:flex xl:p-14">
+          <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full border-[45px] border-white/10" />
+          <div className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full border-[55px] border-white/10" />
 
-          <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-[#185EC1]">
-              Decent Learning
-            </h1>
-
-            <p className="text-xs font-medium text-slate-500">
-              Access • Learn • Own
-            </p>
-          </div>
-        </Link>
-      </header>
-
-      {/* Main Section */}
-      <section
-        style={{
-          flex: 1,
-          display: "grid",
-          gridTemplateColumns:
-            "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
-        }}
-      >
-        {/* Left Side */}
-        <div
-          style={{
-            background:
-              "linear-gradient(145deg, #0A66EC, #185EC1, #227BEA)",
-            color: "#fff",
-            padding: "clamp(32px, 6vw, 76px)",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-          }}
-        >
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <span
-              style={{
-                display: "inline-block",
-                padding: "8px 13px",
-                borderRadius: "30px",
-                background: "rgba(255,255,255,0.13)",
-                fontSize: "12px",
-                fontWeight: 700,
-                letterSpacing: "1px",
-              }}
-            >
-              ACCESS • LEARN • OWN
-            </span>
-
-            <h1
-              style={{
-                fontSize: "clamp(34px, 4vw, 56px)",
-                lineHeight: 1.12,
-                margin: "26px 0 18px",
-                letterSpacing: "-1.5px",
-              }}
-            >
-              Start building
-              <br />
-              your future today.
-            </h1>
-
-            <p
-              style={{
-                maxWidth: "450px",
-                lineHeight: 1.8,
-                color: "#EAF2FF",
-                fontSize: "16px",
-              }}
-            >
-              Learn technology at your own pace, build real projects,
-              develop practical skills, and prepare for new opportunities.
-            </p>
-
-            <div
-              style={{
-                display: "grid",
-                gap: "18px",
-                marginTop: "35px",
-              }}
-            >
-              {[
-                "Learn web development and programming",
-                "Explore Web3, blockchain and cybersecurity",
-                "Build projects as you learn",
-                "Track your learning journey",
-              ].map((item) => (
-                <div
-                  key={item}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    color: "#f0fbfb",
-                    fontSize: "14px",
-                  }}
-                >
-                  <CheckCircle2 size={19} color="#91B8F7" />
-                  {item}
-                </div>
-              ))}
+          <div className="relative z-10">
+            <Link href="/" className="inline-flex items-center gap-3 w-fit">
+            <div className="h-12 w-12 overflow-hidden rounded-2xl bg-white">
+              <img
+                src="/dlogo.jpeg"
+                alt="Decent Learning logo"
+                className="h-full w-full object-cover"
+              />
             </div>
-          </motion.div>
-        </div>
 
-        {/* Right Side */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            padding: "clamp(25px, 5vw, 65px)",
-          }}
-        >
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            style={{
-              width: "100%",
-              maxWidth: "440px",
-              background: "#fff",
-              border: "1px solid #e5edef",
-              borderRadius: "22px",
-              padding: "clamp(22px, 4vw, 38px)",
-              boxShadow: "0 18px 55px rgba(10,102,236,0.08)",
-            }}
-          >
-            {success ? (
-              <div
-                style={{
-                  textAlign: "center",
-                  padding: "25px 0",
-                }}
-              >
-                <div
-                  style={{
-                    width: "65px",
-                    height: "65px",
-                    borderRadius: "50%",
-                    background: "#EAF2FF",
-                    color: "#0A66EC",
-                    display: "grid",
-                    placeItems: "center",
-                    margin: "0 auto 20px",
-                  }}
-                >
-                  <CheckCircle2 size={34} />
-                </div>
+            <div>
+              <h1 className="text-xl font-extrabold">
+                Decent Learning
+              </h1>
+              <p className="text-xs text-blue-100">
+                Access • Learn • Own
+              </p>
+            </div>
+          </Link>
 
-                <h2
-                  style={{
-                    fontSize: "27px",
-                    marginBottom: "12px",
-                  }}
-                >
-                  Account created!
-                </h2>
+            <div className="mt-24">
+              <span className="rounded-full bg-white/15 px-4 py-2 text-sm font-medium">
+                Access • Learn • Own
+              </span>
 
-                <p
-                  style={{
-                    color: "#627780",
-                    lineHeight: 1.7,
-                  }}
-                >
-                  Your Decent Learning account has been created.
-                  Please sign in to continue.
-                </p>
+              <h1 className="mt-8 text-4xl font-extrabold leading-tight xl:text-5xl">
+                Start your journey with Decent Learning.
+              </h1>
 
-                <Link
-                  href="/login"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "10px",
-                    borderRadius: "12px",
-                    padding: "15px",
-                    marginTop: "22px",
-                    background: "#0A66EC",
-                    color: "#fff",
-                    fontWeight: 700,
-                    textDecoration: "none",
-                  }}
+              <p className="mt-6 max-w-md text-base leading-8 text-blue-100">
+                Build practical technology skills, learn from structured
+                programmes and become part of a community of learners and
+                instructors.
+              </p>
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-center gap-3 text-sm text-blue-100">
+            <ShieldCheck size={20} />
+            Learn, build and grow with confidence.
+          </div>
+        </section>
+
+        {/* Registration form */}
+        <section className="px-6 py-10 sm:px-10 lg:px-12 xl:px-16">
+          <div className="mx-auto max-w-md">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-xl font-bold text-[#0A66EC] lg:hidden"
+            >
+              <BookOpen size={25} />
+              Decent Learning
+            </Link>
+
+            <div className="mt-6 lg:mt-2">
+              <p className="text-sm font-semibold uppercase tracking-wider text-[#0A66EC]">
+                Create your account
+              </p>
+
+              <h2 className="mt-2 text-3xl font-extrabold text-gray-900">
+                Join Decent Learning
+              </h2>
+
+              <p className="mt-3 text-sm leading-6 text-gray-500">
+                Create an account to get started with your learning journey.
+              </p>
+            </div>
+
+            {/* Account type selector */}
+            <div className="mt-8">
+              <label className="mb-3 block text-sm font-semibold text-gray-700">
+                I want to register as a:
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAccountType("student")}
+                  className={`flex items-center justify-center gap-2 rounded-xl border-2 px-3 py-4 text-sm font-semibold transition ${
+                    accountType === "student"
+                      ? "border-[#0A66EC] bg-blue-50 text-[#0A66EC]"
+                      : "border-gray-200 text-gray-500 hover:border-blue-200"
+                  }`}
                 >
-                  Continue to login <ArrowRight size={17} />
-                </Link>
+                  <GraduationCap size={20} />
+                  Student
+                </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setSuccess(false);
-
-                    setForm({
-                      fullName: "",
-                      email: "",
-                      password: "",
-                      confirmPassword: "",
-                      agree: false,
-                    });
-                  }}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "#185EC1",
-                    cursor: "pointer",
-                    marginTop: "15px",
-                  }}
+                  onClick={() => setAccountType("instructor")}
+                  className={`flex items-center justify-center gap-2 rounded-xl border-2 px-3 py-4 text-sm font-semibold transition ${
+                    accountType === "instructor"
+                      ? "border-[#0A66EC] bg-blue-50 text-[#0A66EC]"
+                      : "border-gray-200 text-gray-500 hover:border-blue-200"
+                  }`}
                 >
-                  Register another student
+                  <User size={19} />
+                  Instructor
                 </button>
               </div>
-            ) : (
-              <>
-                {/* Form Heading */}
-                <div style={{ marginBottom: "28px" }}>
-                  <div
-                    style={{
-                      width: "46px",
-                      height: "46px",
-                      display: "grid",
-                      placeItems: "center",
-                      background: "#EAF2FF",
-                      color: "#0A66EC",
-                      borderRadius: "13px",
-                      marginBottom: "20px",
-                    }}
-                  >
-                    <GraduationCap size={25} />
-                  </div>
+            </div>
 
-                  <h2
-                    style={{
-                      fontSize: "30px",
-                      margin: "0 0 9px",
-                      letterSpacing: "-0.7px",
-                    }}
-                  >
-                    Create your account
-                  </h2>
+            <form onSubmit={handleRegister} className="mt-7 space-y-5">
+              {/* Full name */}
+              <div>
+                <label
+                  htmlFor="fullName"
+                  className="mb-2 block text-sm font-semibold text-gray-700"
+                >
+                  Full Name
+                </label>
 
-                  <p
-                    style={{
-                      color: "#6b7f87",
-                      fontSize: "14px",
-                    }}
+                <div className="relative">
+                  <User
+                    size={19}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+                  <input
+                    id="fullName"
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Enter your full name"
+                    autoComplete="name"
+                    required
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-12 pr-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#0A66EC] focus:bg-white focus:ring-4 focus:ring-blue-50"
+                  />
+                </div>
+              </div>
+
+              {/* Email */}
+              <div>
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-sm font-semibold text-gray-700"
+                >
+                  Email Address
+                </label>
+
+                <div className="relative">
+                  <Mail
+                    size={19}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+                  <input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email address"
+                    autoComplete="email"
+                    required
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-12 pr-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#0A66EC] focus:bg-white focus:ring-4 focus:ring-blue-50"
+                  />
+                </div>
+              </div>
+
+              {/* Password */}
+              <div>
+                <label
+                  htmlFor="password"
+                  className="mb-2 block text-sm font-semibold text-gray-700"
+                >
+                  Password
+                </label>
+
+                <div className="relative">
+                  <Lock
+                    size={19}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Create a password"
+                    autoComplete="new-password"
+                    required
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-12 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#0A66EC] focus:bg-white focus:ring-4 focus:ring-blue-50"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
                   >
-                    Join Decent Learning and begin your journey.
-                  </p>
+                    {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
                 </div>
 
-                {/* Registration Form */}
-                <form onSubmit={handleSubmit}>
-                  {/* Full Name */}
-                  <div style={{ marginBottom: "18px" }}>
-                    <label htmlFor="fullName" style={labelStyle}>
-                      Full name
-                    </label>
-
-                    <div style={{ position: "relative" }}>
-                      <User
-                        size={18}
-                        style={{
-                          position: "absolute",
-                          left: "14px",
-                          top: "14px",
-                          color: "#84969d",
-                        }}
-                      />
-
-                      <input
-                        id="fullName"
-                        name="fullName"
-                        type="text"
-                        autoComplete="name"
-                        placeholder="Enter your full name"
-                        value={form.fullName}
-                        onChange={handleChange}
-                        required
-                        style={inputStyle}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Email */}
-                  <div style={{ marginBottom: "18px" }}>
-                    <label htmlFor="email" style={labelStyle}>
-                      Email address
-                    </label>
-
-                    <div style={{ position: "relative" }}>
-                      <Mail
-                        size={18}
-                        style={{
-                          position: "absolute",
-                          left: "14px",
-                          top: "14px",
-                          color: "#84969d",
-                        }}
-                      />
-
-                      <input
-                        id="email"
-                        name="email"
-                        type="email"
-                        autoComplete="email"
-                        placeholder="you@example.com"
-                        value={form.email}
-                        onChange={handleChange}
-                        required
-                        style={inputStyle}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Password */}
-                  <div style={{ marginBottom: "18px" }}>
-                    <label htmlFor="password" style={labelStyle}>
-                      Password
-                    </label>
-
-                    <div style={{ position: "relative" }}>
-                      <LockKeyhole
-                        size={18}
-                        style={{
-                          position: "absolute",
-                          left: "14px",
-                          top: "14px",
-                          color: "#84969d",
-                        }}
-                      />
-
-                      <input
-                        id="password"
-                        name="password"
-                        type={showPassword ? "text" : "password"}
-                        autoComplete="new-password"
-                        placeholder="At least 8 characters"
-                        value={form.password}
-                        onChange={handleChange}
-                        required
-                        style={{
-                          ...inputStyle,
-                          paddingRight: "45px",
-                        }}
-                      />
-
-                      <button
-                        type="button"
-                        aria-label={
-                          showPassword ? "Hide password" : "Show password"
-                        }
-                        onClick={() => setShowPassword(!showPassword)}
-                        style={{
-                          position: "absolute",
-                          right: "12px",
-                          top: "12px",
-                          border: "none",
-                          background: "transparent",
-                          color: "#84969d",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {showPassword ? (
-                          <EyeOff size={19} />
-                        ) : (
-                          <Eye size={19} />
-                        )}
-                      </button>
-                    </div>
-
-                    <p
-                      style={{
-                        fontSize: "12px",
-                        color: "#7b8d94",
-                        marginTop: "7px",
-                      }}
-                    >
-                      Use at least 8 characters with letters and numbers.
-                    </p>
-                  </div>
-
-                  {/* Confirm Password */}
-                  <div style={{ marginBottom: "20px" }}>
-                    <label
-                      htmlFor="confirmPassword"
-                      style={labelStyle}
-                    >
-                      Confirm password
-                    </label>
-
-                    <div style={{ position: "relative" }}>
-                      <LockKeyhole
-                        size={18}
-                        style={{
-                          position: "absolute",
-                          left: "14px",
-                          top: "14px",
-                          color: "#84969d",
-                        }}
-                      />
-
-                      <input
-                        id="confirmPassword"
-                        name="confirmPassword"
-                        type={
-                          showConfirmPassword ? "text" : "password"
-                        }
-                        autoComplete="new-password"
-                        placeholder="Enter your password again"
-                        value={form.confirmPassword}
-                        onChange={handleChange}
-                        required
-                        style={{
-                          ...inputStyle,
-                          paddingRight: "45px",
-                        }}
-                      />
-
-                      <button
-                        type="button"
-                        aria-label={
-                          showConfirmPassword
-                            ? "Hide confirmation password"
-                            : "Show confirmation password"
-                        }
-                        onClick={() =>
-                          setShowConfirmPassword(!showConfirmPassword)
-                        }
-                        style={{
-                          position: "absolute",
-                          right: "12px",
-                          top: "12px",
-                          border: "none",
-                          background: "transparent",
-                          color: "#84969d",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {showConfirmPassword ? (
-                          <EyeOff size={19} />
-                        ) : (
-                          <Eye size={19} />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Terms and Privacy */}
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: "10px",
-                      fontSize: "13px",
-                      lineHeight: 1.6,
-                      color: "#607780",
-                      marginBottom: "20px",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      name="agree"
-                      checked={form.agree}
-                      onChange={handleChange}
-                      style={{
-                        marginTop: "4px",
-                        accentColor: "#0A66EC",
-                      }}
-                    />
-
-                    <span>
-                      I agree to the{" "}
-                      <Link
-                        href="/terms"
-                        style={{ color: "#185EC1" }}
-                      >
-                        Terms of Service
-                      </Link>{" "}
-                      and{" "}
-                      <Link
-                        href="/privacy"
-                        style={{ color: "#185EC1" }}
-                      >
-                        Privacy Policy
-                      </Link>
-                      .
-                    </span>
-                  </label>
-
-                  {/* Submit */}
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    style={{
-                      width: "100%",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "10px",
-                      padding: "15px",
-                      border: "none",
-                      borderRadius: "12px",
-                      background: loading ? "#5B99F6" : "#0A66EC",
-                      color: "#fff",
-                      fontWeight: 700,
-                      fontSize: "15px",
-                      cursor: loading ? "wait" : "pointer",
-                      opacity: loading ? 0.8 : 1,
-                    }}
-                  >
-                    {loading ? "Creating account..." : "Create account"}
-
-                    {!loading && <ArrowRight size={18} />}
-                  </button>
-                </form>
-
-                {/* Login Link */}
-                <p
-                  style={{
-                    textAlign: "center",
-                    fontSize: "14px",
-                    color: "#71838a",
-                    marginTop: "24px",
-                  }}
-                >
-                  Already have an account?{" "}
-                  <Link
-                    href="/login"
-                    style={{
-                      color: "#0A66EC",
-                      fontWeight: 700,
-                    }}
-                  >
-                    Sign in
-                  </Link>
+                <p className="mt-2 text-xs text-gray-400">
+                  Use at least 8 characters, including letters and numbers.
                 </p>
-              </>
-            )}
-          </motion.div>
-        </div>
-      </section>
+              </div>
+
+              {/* Confirm password */}
+              <div>
+                <label
+                  htmlFor="confirmPassword"
+                  className="mb-2 block text-sm font-semibold text-gray-700"
+                >
+                  Confirm Password
+                </label>
+
+                <div className="relative">
+                  <Lock
+                    size={19}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
+                  <input
+                    id="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm your password"
+                    autoComplete="new-password"
+                    required
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-12 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#0A66EC] focus:bg-white focus:ring-4 focus:ring-blue-50"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowConfirmPassword(!showConfirmPassword)
+                    }
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide password"
+                        : "Show password"
+                    }
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={19} />
+                    ) : (
+                      <Eye size={19} />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Terms */}
+              <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-gray-500">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 accent-[#0A66EC]"
+                />
+                <span>
+                  I agree to the{" "}
+                  <Link
+                    href="/terms"
+                    className="font-semibold text-[#0A66EC] hover:underline"
+                  >
+                    Terms and Conditions
+                  </Link>{" "}
+                  and{" "}
+                  <Link
+                    href="/privacy"
+                    className="font-semibold text-[#0A66EC] hover:underline"
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+
+              {/* Submit */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-[#185EC1] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={19} className="animate-spin" />
+                    Creating Account...
+                  </>
+                ) : (
+                  <>
+                    Create {isInstructor ? "Instructor" : "Student"} Account
+                    <ArrowRight size={19} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <p className="mt-7 text-center text-sm text-gray-500">
+              Already have an account?{" "}
+              <Link
+                href="/login"
+                className="font-bold text-[#0A66EC] hover:underline"
+              >
+                Sign In
+              </Link>
+            </p>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
