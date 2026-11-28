@@ -6,18 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
-
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Mail,
-  LockKeyhole,
-  ShieldCheck,
-  GraduationCap,
-  Loader2,
-  UserRound,
-} from "lucide-react";
+import { ArrowRight, Eye,EyeOff, Mail, LockKeyhole, ShieldCheck, GraduationCap, Loader2, UserRound,} from "lucide-react";
 
 type AccountType = "student" | "instructor";
 
