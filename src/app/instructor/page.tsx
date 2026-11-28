@@ -74,19 +74,25 @@ type Course = {
   updatedAt?: string;
 };
 
-type ApiResponse<T> = {
-  success?: boolean;
-  message?: string;
-  data?: T;
-  user?: T;
-  profile?: T;
-  courses?: T;
-  count?: number;
-};
+type ApiPayload = Record<string, unknown>;
 
 // =====================================
 // HELPERS
 // =====================================
+
+async function readApiResponse(response: Response): Promise<ApiPayload> {
+  try {
+    const result: unknown = await response.json();
+
+    if (result && typeof result === "object") {
+      return result as ApiPayload;
+    }
+
+    throw new Error("The server returned an invalid response.");
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
+}
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error
@@ -110,14 +116,37 @@ function formatDate(date?: string): string {
   });
 }
 
-async function getApiResponse<T>(
-  response: Response
-): Promise<ApiResponse<T>> {
-  try {
-    return (await response.json()) as ApiResponse<T>;
-  } catch {
-    throw new Error("The server returned an invalid response.");
+function extractProfile(payload: ApiPayload): InstructorProfile | null {
+  const data = payload.data as ApiPayload | undefined;
+
+  const profile =
+    payload.user ??
+    payload.profile ??
+    data?.user ??
+    data?.profile ??
+    payload.data ??
+    payload;
+
+  if (!profile || typeof profile !== "object") {
+    return null;
   }
+
+  const candidate = profile as InstructorProfile;
+
+  return candidate.fullName && candidate.email
+    ? candidate
+    : null;
+}
+
+function extractCourses(payload: ApiPayload): Course[] {
+  const data = payload.data as ApiPayload | Course[] | undefined;
+
+  const courses =
+    payload.courses ??
+    (Array.isArray(data) ? data : data?.courses) ??
+    payload.data;
+
+  return Array.isArray(courses) ? (courses as Course[]) : [];
 }
 
 // =====================================
@@ -149,27 +178,19 @@ export default function InstructorPage() {
       return;
     }
 
-    setError("");
-    setProfileLoading(true);
-    setCoursesLoading(true);
-
     try {
       // GET INSTRUCTOR PROFILE
 
-      const profileResponse = await fetch(
-        `${API_URL}/auth/profile`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          cache: "no-store",
-        }
-      );
+      const profileResponse = await fetch(`${API_URL}/auth/profile`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+      });
 
-      const profileResult =
-        await getApiResponse<InstructorProfile>(profileResponse);
+      const profileResult = await readApiResponse(profileResponse);
 
       if (
         profileResponse.status === 401 ||
@@ -181,16 +202,18 @@ export default function InstructorPage() {
         return;
       }
 
-      if (!profileResponse.ok || profileResult.success === false) {
+      if (
+        !profileResponse.ok ||
+        profileResult.success === false
+      ) {
         throw new Error(
-          profileResult.message || "Unable to load your profile."
+          typeof profileResult.message === "string"
+            ? profileResult.message
+            : "Unable to load your profile."
         );
       }
 
-      const profile =
-        profileResult.user ??
-        profileResult.profile ??
-        profileResult.data;
+      const profile = extractProfile(profileResult);
 
       if (!profile || profile.role !== "instructor") {
         localStorage.removeItem("token");
@@ -201,7 +224,6 @@ export default function InstructorPage() {
 
       setInstructor(profile);
       localStorage.setItem("user", JSON.stringify(profile));
-
       setProfileLoading(false);
 
       // GET THIS INSTRUCTOR'S COURSES
@@ -218,8 +240,7 @@ export default function InstructorPage() {
         }
       );
 
-      const coursesResult =
-        await getApiResponse<Course[]>(coursesResponse);
+      const coursesResult = await readApiResponse(coursesResponse);
 
       if (
         coursesResponse.status === 401 ||
@@ -231,16 +252,19 @@ export default function InstructorPage() {
         return;
       }
 
-      if (!coursesResponse.ok || coursesResult.success === false) {
+      if (
+        !coursesResponse.ok ||
+        coursesResult.success === false
+      ) {
         throw new Error(
-          coursesResult.message || "Unable to load your courses."
+          typeof coursesResult.message === "string"
+            ? coursesResult.message
+            : "Unable to load your courses."
         );
       }
 
-      const courseData =
-        coursesResult.data ?? coursesResult.courses;
-
-      setCourses(Array.isArray(courseData) ? courseData : []);
+      setCourses(extractCourses(coursesResult));
+      setError("");
     } catch (err) {
       console.error("Instructor dashboard error:", err);
       setError(getErrorMessage(err));
@@ -265,6 +289,13 @@ export default function InstructorPage() {
 
   const handleRefresh = () => {
     setRefreshing(true);
+    setError("");
+    setCoursesLoading(true);
+
+    if (!instructor) {
+      setProfileLoading(true);
+    }
+
     void loadDashboard();
   };
 
@@ -425,6 +456,14 @@ export default function InstructorPage() {
           >
             Return to Login
           </button>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="ml-2 mt-5 min-h-11 rounded-xl border border-slate-200 px-6 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50"
+          >
+            Try again
+          </button>
         </div>
       </div>
     );
@@ -474,7 +513,7 @@ export default function InstructorPage() {
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50 active:scale-[0.98] disabled:opacity-50 sm:flex-none"
+            className="inline-flex min-h-11 flex-1 touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
             aria-label="Refresh dashboard"
           >
             <RefreshCw
@@ -487,7 +526,7 @@ export default function InstructorPage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-red-100 px-4 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-50 active:scale-[0.98] sm:flex-none"
+            className="inline-flex min-h-11 flex-1 touch-manipulation items-center justify-center gap-2 rounded-xl border border-red-100 px-4 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-50 active:scale-[0.98] sm:flex-none"
           >
             <LogOut size={15} />
             Log Out
@@ -548,7 +587,7 @@ export default function InstructorPage() {
 
           <Link
             href="/instructor/courses/create"
-            className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#0A66EC] transition hover:bg-blue-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#227BEA] sm:w-auto"
+            className="mt-6 inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#0A66EC] transition hover:bg-blue-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#227BEA] sm:w-auto"
           >
             <Plus size={18} />
             Create New Course
@@ -579,7 +618,7 @@ export default function InstructorPage() {
           <button
             type="button"
             onClick={handleRefresh}
-            className="min-h-10 shrink-0 rounded-lg px-3 text-xs font-bold text-red-700 underline hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            className="min-h-11 shrink-0 touch-manipulation rounded-lg px-3 text-xs font-bold text-red-700 underline hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
           >
             Try again
           </button>
@@ -588,7 +627,7 @@ export default function InstructorPage() {
 
       {/* STATISTICS */}
 
-      <section className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <section className="grid min-w-0 grid-cols-2 items-stretch gap-3 sm:gap-4 lg:grid-cols-4">
         {stats.map((stat, index) => {
           const Icon = stat.icon;
 
@@ -598,7 +637,7 @@ export default function InstructorPage() {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.08 }}
-              className="min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm transition hover:-translate-y-1 hover:shadow-md sm:p-5"
+              className="h-full min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm transition hover:-translate-y-1 hover:shadow-md sm:p-5"
             >
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-xl sm:h-12 sm:w-12 ${stat.color}`}
@@ -672,32 +711,22 @@ export default function InstructorPage() {
               <div className="min-w-0 rounded-xl bg-emerald-50 p-3 sm:p-4">
                 <div className="flex flex-wrap items-center gap-2 text-emerald-600">
                   <CheckCircle2 size={17} />
-
-                  <span className="text-xs font-bold">
-                    Published
-                  </span>
+                  <span className="text-xs font-bold">Published</span>
                 </div>
 
                 <p className="mt-3 text-2xl font-extrabold text-slate-900">
-                  {coursesLoading
-                    ? "..."
-                    : statistics.publishedCourses}
+                  {coursesLoading ? "..." : statistics.publishedCourses}
                 </p>
               </div>
 
               <div className="min-w-0 rounded-xl bg-amber-50 p-3 sm:p-4">
                 <div className="flex flex-wrap items-center gap-2 text-amber-600">
                   <FileText size={17} />
-
-                  <span className="text-xs font-bold">
-                    Drafts
-                  </span>
+                  <span className="text-xs font-bold">Drafts</span>
                 </div>
 
                 <p className="mt-3 text-2xl font-extrabold text-slate-900">
-                  {coursesLoading
-                    ? "..."
-                    : statistics.draftCourses}
+                  {coursesLoading ? "..." : statistics.draftCourses}
                 </p>
               </div>
             </div>
@@ -718,7 +747,7 @@ export default function InstructorPage() {
           <div className="mt-5 space-y-3">
             <Link
               href="/instructor/courses/create"
-              className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-xl bg-blue-50 p-3 transition hover:bg-blue-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:p-4"
+              className="group flex min-h-[76px] w-full touch-manipulation items-center justify-between gap-3 rounded-xl bg-blue-50 p-3 transition hover:bg-blue-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:p-4"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <div className="shrink-0 rounded-lg bg-[#0A66EC] p-2 text-white">
@@ -744,7 +773,7 @@ export default function InstructorPage() {
 
             <Link
               href="/instructor/courses"
-              className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 transition hover:bg-slate-50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:p-4"
+              className="group flex min-h-[76px] w-full touch-manipulation items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 transition hover:bg-slate-50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:p-4"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <div className="shrink-0 rounded-lg bg-indigo-50 p-2 text-indigo-600">
@@ -770,7 +799,7 @@ export default function InstructorPage() {
 
             <Link
               href="/instructor/students"
-              className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 transition hover:bg-slate-50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:p-4"
+              className="group flex min-h-[76px] w-full touch-manipulation items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 transition hover:bg-slate-50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:p-4"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <div className="shrink-0 rounded-lg bg-emerald-50 p-2 text-emerald-600">
@@ -813,7 +842,7 @@ export default function InstructorPage() {
 
           <Link
             href="/instructor/courses"
-            className="inline-flex min-h-10 w-full items-center justify-center gap-1 rounded-lg border border-blue-100 px-3 py-2 text-xs font-bold text-[#0A66EC] transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:w-auto"
+            className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-1 rounded-lg border border-blue-100 px-3 py-2 text-xs font-bold text-[#0A66EC] transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:w-auto"
           >
             View All Courses
             <ChevronRight size={15} />
@@ -823,18 +852,18 @@ export default function InstructorPage() {
         {/* COURSE LOADING */}
 
         {coursesLoading && (
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-5 2xl:grid-cols-3">
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
-                className="animate-pulse overflow-hidden rounded-xl border border-slate-100"
+                className="flex h-full animate-pulse flex-col overflow-hidden rounded-xl border border-slate-100"
               >
-                <div className="h-40 bg-slate-100 sm:h-44" />
+                <div className="h-40 shrink-0 bg-slate-100 sm:h-44" />
 
-                <div className="space-y-3 p-4">
+                <div className="flex flex-1 flex-col space-y-3 p-4">
                   <div className="h-4 w-3/4 rounded bg-slate-100" />
                   <div className="h-3 w-1/2 rounded bg-slate-100" />
-                  <div className="h-8 rounded bg-slate-100" />
+                  <div className="mt-auto h-10 rounded bg-slate-100" />
                 </div>
               </div>
             ))}
@@ -860,7 +889,7 @@ export default function InstructorPage() {
 
             <Link
               href="/instructor/courses/create"
-              className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#185EC1] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto"
+              className="mt-5 inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#185EC1] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto"
             >
               <Plus size={16} />
               Create Your First Course
@@ -871,14 +900,14 @@ export default function InstructorPage() {
         {/* COURSE CARDS */}
 
         {!coursesLoading && courses.length > 0 && (
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-5 2xl:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-5 2xl:grid-cols-3">
             {courses.slice(0, 6).map((course, index) => (
               <motion.article
                 key={course._id}
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-100 bg-white transition hover:-translate-y-1 hover:shadow-lg"
+                className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-slate-100 bg-white transition hover:-translate-y-1 hover:shadow-lg"
               >
                 {/* COURSE IMAGE */}
 
@@ -925,7 +954,10 @@ export default function InstructorPage() {
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                     <span className="flex items-center gap-1.5">
                       <PlayCircle size={14} />
-                      {course.lessons?.length ?? 0} lessons
+                      {Array.isArray(course.lessons)
+                        ? course.lessons.length
+                        : 0}{" "}
+                      lessons
                     </span>
 
                     <span className="flex items-center gap-1.5">
@@ -939,9 +971,9 @@ export default function InstructorPage() {
                     <span>{formatDate(course.createdAt)}</span>
                   </div>
 
-                  {/* COURSE STATUS */}
+                  {/* COURSE STATUS AND MANAGE BUTTON */}
 
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 mt-4">
+                  <div className="mt-auto flex flex-col items-stretch gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="text-[10px] text-slate-400">
                         Course status
@@ -962,10 +994,11 @@ export default function InstructorPage() {
 
                     <Link
                       href={`/instructor/courses/create/${course._id}/edit`}
-                      className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg bg-blue-50 px-3 py-2 text-[10px] font-bold text-[#0A66EC] transition hover:bg-blue-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:flex-none"
+                      aria-label={`Manage ${course.title}`}
+                      className="relative z-20 inline-flex min-h-12 w-full touch-manipulation pointer-events-auto flex-none items-center justify-center gap-1 rounded-lg bg-blue-50 px-4 py-3 text-xs font-bold text-[#0A66EC] transition hover:bg-blue-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] focus-visible:ring-offset-2 sm:w-auto"
                     >
                       Manage Course
-                      <ArrowUpRight size={13} className="ml-1" />
+                      <ArrowUpRight size={15} />
                     </Link>
                   </div>
                 </div>
@@ -980,7 +1013,7 @@ export default function InstructorPage() {
           <div className="mt-6 text-center">
             <Link
               href="/instructor/courses"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-100 px-5 py-3 text-xs font-bold text-[#0A66EC] transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:w-auto"
+              className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-blue-100 px-5 py-3 text-xs font-bold text-[#0A66EC] transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] sm:w-auto"
             >
               View all {courses.length} courses
               <ArrowUpRight size={15} />
@@ -1012,7 +1045,7 @@ export default function InstructorPage() {
 
           <Link
             href="/instructor/students"
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#185EC1] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] focus-visible:ring-offset-2 sm:w-auto"
+            className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#185EC1] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] focus-visible:ring-offset-2 sm:w-auto"
           >
             <Users size={15} />
             View Students
@@ -1023,11 +1056,10 @@ export default function InstructorPage() {
         <div className="mt-6 grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
           <Link
             href="/instructor/courses"
-            className="group min-w-0 rounded-xl bg-blue-50 p-4 transition hover:bg-blue-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC]"
+            className="group min-w-0 touch-manipulation rounded-xl bg-blue-50 p-4 transition hover:bg-blue-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC]"
           >
             <div className="flex items-center gap-2 text-[#0A66EC]">
               <LayoutDashboard size={18} />
-
               <span className="text-xs font-bold">
                 Course Dashboard
               </span>
@@ -1039,17 +1071,19 @@ export default function InstructorPage() {
 
             <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#0A66EC]">
               Open courses
-              <ArrowUpRight size={14} className="transition group-hover:translate-x-1" />
+              <ArrowUpRight
+                size={14}
+                className="transition group-hover:translate-x-1"
+              />
             </span>
           </Link>
 
           <Link
             href="/instructor/students"
-            className="group min-w-0 rounded-xl bg-indigo-50 p-4 transition hover:bg-indigo-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="group min-w-0 touch-manipulation rounded-xl bg-indigo-50 p-4 transition hover:bg-indigo-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <div className="flex items-center gap-2 text-indigo-600">
               <BookMarked size={18} />
-
               <span className="text-xs font-bold">
                 Student Learning
               </span>
@@ -1061,7 +1095,10 @@ export default function InstructorPage() {
 
             <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-indigo-600">
               Open students
-              <ArrowUpRight size={14} className="transition group-hover:translate-x-1" />
+              <ArrowUpRight
+                size={14}
+                className="transition group-hover:translate-x-1"
+              />
             </span>
           </Link>
         </div>

@@ -55,13 +55,10 @@ type CoursesResponse = {
 };
 
 const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL ||
-  "https://database-dlearning.onrender.com"
+  process.env.NEXT_PUBLIC_API_URL || "https://database-dlearning.onrender.com"
 ).replace(/\/+$/, "");
 
-const API_URL = API_BASE.endsWith("/api")
-  ? API_BASE
-  : `${API_BASE}/api`;
+const API_URL = API_BASE.endsWith("/api") ? API_BASE : `${API_BASE}/api`;
 
 const filters = [
   "All Courses",
@@ -123,8 +120,7 @@ export default function StudentCoursesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] =
     useState<CourseFilter>("All Courses");
-  const [selectedCategory, setSelectedCategory] =
-    useState("All Categories");
+  const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -144,7 +140,7 @@ export default function StudentCoursesPage() {
 
       if (!contentType.includes("application/json")) {
         throw new Error(
-          "The backend did not return JSON. Check NEXT_PUBLIC_API_URL and your Render deployment."
+          "The backend did not return JSON. Check NEXT_PUBLIC_API_URL and your Render deployment.",
         );
       }
 
@@ -163,7 +159,7 @@ export default function StudentCoursesPage() {
 
         const completedLessons = Math.min(
           totalLessons,
-          getCompletedCount(course._id)
+          getCompletedCount(course._id),
         );
 
         const progress =
@@ -198,7 +194,7 @@ export default function StudentCoursesPage() {
     } catch (err) {
       console.error("Fetch courses error:", err);
       setError(
-        err instanceof Error ? err.message : "Unable to connect to the server."
+        err instanceof Error ? err.message : "Unable to connect to the server.",
       );
     } finally {
       setLoading(false);
@@ -206,29 +202,29 @@ export default function StudentCoursesPage() {
   }
 
   useEffect(() => {
-  let cancelled = false;
+    let cancelled = false;
 
-  const loadInitialCourses = async () => {
-    await Promise.resolve();
+    const loadInitialCourses = async () => {
+      await Promise.resolve();
 
-    if (!cancelled) {
-      fetchCourses();
-    }
-  };
+      if (!cancelled) {
+        fetchCourses();
+      }
+    };
 
-  loadInitialCourses();
+    loadInitialCourses();
 
-  return () => {
-    cancelled = true;
-  };
-}, []);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const categories = useMemo(
     () => [
       "All Categories",
       ...Array.from(new Set(courses.map((course) => course.category))),
     ],
-    [courses]
+    [courses],
   );
 
   const filteredCourses = useMemo(() => {
@@ -246,8 +242,7 @@ export default function StudentCoursesPage() {
         .includes(search);
 
       const matchesStatus =
-        selectedFilter === "All Courses" ||
-        course.status === selectedFilter;
+        selectedFilter === "All Courses" || course.status === selectedFilter;
 
       const matchesCategory =
         selectedCategory === "All Categories" ||
@@ -258,20 +253,18 @@ export default function StudentCoursesPage() {
   }, [courses, searchQuery, selectedFilter, selectedCategory]);
 
   const inProgressCount = courses.filter(
-    (course) => course.status === "In progress"
+    (course) => course.status === "In progress",
   ).length;
 
   const completedCount = courses.filter(
-    (course) => course.status === "Completed"
+    (course) => course.status === "Completed",
   ).length;
 
-  const startedCount = courses.filter(
-    (course) => course.progress > 0
-  ).length;
+  const startedCount = courses.filter((course) => course.progress > 0).length;
 
   const totalLessonsCompleted = courses.reduce(
     (total, course) => total + course.completedLessons,
-    0
+    0,
   );
 
   function getCourseIcon(category: string) {
@@ -373,8 +366,8 @@ export default function StudentCoursesPage() {
             </div>
             <h3 className="font-bold">Your next achievement</h3>
             <p className="mt-2 text-sm leading-6 text-blue-50">
-              Complete your courses, practise your skills and build projects
-              for your portfolio.
+              Complete your courses, practise your skills and build projects for
+              your portfolio.
             </p>
             <Link
               href="/programmes"
@@ -432,10 +425,26 @@ export default function StudentCoursesPage() {
           </section>
 
           <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <SummaryCard title="Total courses" value={String(courses.length)} icon={BookOpen} />
-            <SummaryCard title="In progress" value={String(inProgressCount)} icon={GraduationCap} />
-            <SummaryCard title="Started" value={String(startedCount)} icon={CheckCircle2} />
-            <SummaryCard title="Completed" value={String(completedCount)} icon={Trophy} />
+            <SummaryCard
+              title="Total courses"
+              value={String(courses.length)}
+              icon={BookOpen}
+            />
+            <SummaryCard
+              title="In progress"
+              value={String(inProgressCount)}
+              icon={GraduationCap}
+            />
+            <SummaryCard
+              title="Started"
+              value={String(startedCount)}
+              icon={CheckCircle2}
+            />
+            <SummaryCard
+              title="Completed"
+              value={String(completedCount)}
+              icon={Trophy}
+            />
           </section>
 
           <section className="mb-8 rounded-2xl border border-blue-100 bg-white p-5">
@@ -456,7 +465,9 @@ export default function StudentCoursesPage() {
 
           <section className="mb-8 rounded-2xl border border-blue-100 bg-white p-5 sm:p-6">
             <div className="mb-5">
-              <h3 className="font-extrabold text-slate-900">Find your course</h3>
+              <h3 className="font-extrabold text-slate-900">
+                Find your course
+              </h3>
               <p className="mt-1 text-sm text-slate-500">
                 Search by course name or filter your learning library.
               </p>
@@ -618,7 +629,8 @@ export default function StudentCoursesPage() {
 
                         <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500">
                           <span>
-                            {course.completedLessons}/{course.totalLessons} lessons
+                            {course.completedLessons}/{course.totalLessons}{" "}
+                            lessons
                           </span>
                           <span
                             className={`font-semibold ${
@@ -635,14 +647,28 @@ export default function StudentCoursesPage() {
 
                         <Link
                           href={`/student/learn/${encodeURIComponent(course.slug)}`}
-                          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1]"
+                          aria-label={`${
+                            course.status === "Completed"
+                              ? "Review"
+                              : course.status === "Not started"
+                                ? "Start learning"
+                                : "Continue learning"
+                          } ${course.title}`}
+                          className="mt-5 flex min-h-[52px] w-full touch-manipulation select-none items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-4 py-3 text-center text-sm font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#185EC1] hover:shadow-lg hover:shadow-blue-200/60 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200"
                         >
-                          {course.status === "Completed"
-                            ? "Review course"
-                            : course.status === "Not started"
-                              ? "Start learning"
-                              : "Continue learning"}
-                          <ArrowRight size={16} />
+                          <span>
+                            {course.status === "Completed"
+                              ? "Review course"
+                              : course.status === "Not started"
+                                ? "Start learning"
+                                : "Continue learning"}
+                          </span>
+
+                          <ArrowRight
+                            size={18}
+                            className="shrink-0"
+                            aria-hidden="true"
+                          />
                         </Link>
                       </div>
                     </article>

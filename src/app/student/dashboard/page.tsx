@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -40,13 +39,10 @@ const COLORS = {
 };
 
 const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ||
-  "https://database-dlearning.onrender.com"
+  process.env.NEXT_PUBLIC_API_URL || "https://database-dlearning.onrender.com"
 ).replace(/\/+$/, "");
 
-const API_BASE_URL = API_URL.endsWith("/api")
-  ? API_URL
-  : `${API_URL}/api`;
+const API_BASE_URL = API_URL.endsWith("/api") ? API_URL : `${API_URL}/api`;
 
 /* =========================================================
    TYPES
@@ -197,9 +193,7 @@ function getNumber(value: unknown): number {
   return Number.isFinite(number) ? number : 0;
 }
 
-async function readApiResponse<T>(
-  response: Response
-): Promise<T> {
+async function readApiResponse<T>(response: Response): Promise<T> {
   const responseText = await response.text();
 
   try {
@@ -208,7 +202,7 @@ async function readApiResponse<T>(
     console.error("Non-JSON API response:", responseText);
 
     throw new Error(
-      `The server returned an invalid response. HTTP status: ${response.status}. Check your backend API URL.`
+      `The server returned an invalid response. HTTP status: ${response.status}. Check your backend API URL.`,
     );
   }
 }
@@ -221,8 +215,7 @@ export default function StudentDashboardPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [dashboard, setDashboard] =
-    useState<DashboardData | null>(null);
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
 
   // This is now the complete list of published courses.
   const [courses, setCourses] = useState<PublishedCourse[]>([]);
@@ -267,13 +260,11 @@ export default function StudentDashboardPage() {
               Accept: "application/json",
             },
             cache: "no-store",
-          }
+          },
         );
 
         const dashboardResult =
-          await readApiResponse<DashboardApiResponse>(
-            dashboardResponse
-          );
+          await readApiResponse<DashboardApiResponse>(dashboardResponse);
 
         if (dashboardResponse.status === 401) {
           localStorage.removeItem("token");
@@ -286,26 +277,19 @@ export default function StudentDashboardPage() {
         if (dashboardResponse.status === 403) {
           throw new Error(
             dashboardResult.message ||
-              "Your account does not have permission to access the student dashboard."
+              "Your account does not have permission to access the student dashboard.",
           );
         }
 
-        if (
-          !dashboardResponse.ok ||
-          !dashboardResult.success
-        ) {
+        if (!dashboardResponse.ok || !dashboardResult.success) {
           throw new Error(
-            dashboardResult.message ||
-              "Unable to load your dashboard."
+            dashboardResult.message || "Unable to load your dashboard.",
           );
         }
 
-        if (
-          !dashboardResult.data ||
-          !dashboardResult.data.student
-        ) {
+        if (!dashboardResult.data || !dashboardResult.data.student) {
           throw new Error(
-            "Your dashboard response is missing student information."
+            "Your dashboard response is missing student information.",
           );
         }
 
@@ -323,21 +307,13 @@ export default function StudentDashboardPage() {
           },
 
           statistics: {
-            totalCourses: getNumber(
-              data.statistics?.totalCourses
-            ),
-            completedCourses: getNumber(
-              data.statistics?.completedCourses
-            ),
-            inProgressCourses: getNumber(
-              data.statistics?.inProgressCourses
-            ),
+            totalCourses: getNumber(data.statistics?.totalCourses),
+            completedCourses: getNumber(data.statistics?.completedCourses),
+            inProgressCourses: getNumber(data.statistics?.inProgressCourses),
             totalLessonsCompleted: getNumber(
-              data.statistics?.totalLessonsCompleted
+              data.statistics?.totalLessonsCompleted,
             ),
-            averageProgress: getNumber(
-              data.statistics?.averageProgress
-            ),
+            averageProgress: getNumber(data.statistics?.averageProgress),
           },
 
           weeklyActivity: Array.isArray(data.weeklyActivity)
@@ -358,41 +334,30 @@ export default function StudentDashboardPage() {
         */
 
         try {
-          const coursesResponse = await fetch(
-            `${API_BASE_URL}/courses`,
-            {
-              method: "GET",
-              headers: {
-                Accept: "application/json",
-              },
-              cache: "no-store",
-            }
-          );
+          const coursesResponse = await fetch(`${API_BASE_URL}/courses`, {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+            },
+            cache: "no-store",
+          });
 
           const coursesResult =
-            await readApiResponse<CoursesApiResponse>(
-              coursesResponse
-            );
+            await readApiResponse<CoursesApiResponse>(coursesResponse);
 
-          if (
-            !coursesResponse.ok ||
-            !coursesResult.success
-          ) {
+          if (!coursesResponse.ok || !coursesResult.success) {
             throw new Error(
-              coursesResult.message ||
-                "Unable to retrieve published courses."
+              coursesResult.message || "Unable to retrieve published courses.",
             );
           }
 
           const safeCourses: PublishedCourse[] = Array.isArray(
-            coursesResult.data
+            coursesResult.data,
           )
             ? coursesResult.data
                 .filter(
                   (course) =>
-                    course &&
-                    course.slug &&
-                    course.isPublished !== false
+                    course && course.slug && course.isPublished !== false,
                 )
                 .map((course) => ({
                   _id: String(course._id || ""),
@@ -402,12 +367,9 @@ export default function StudentDashboardPage() {
                   category: course.category || "General",
                   level: course.level || "Beginner",
                   image: course.image || "",
-                  instructor:
-                    course.instructor || "Decent Learning",
+                  instructor: course.instructor || "Decent Learning",
                   duration: course.duration || "Self-paced",
-                  lessons: Array.isArray(course.lessons)
-                    ? course.lessons
-                    : [],
+                  lessons: Array.isArray(course.lessons) ? course.lessons : [],
                   isPublished: course.isPublished,
                 }))
             : [];
@@ -422,7 +384,7 @@ export default function StudentDashboardPage() {
             setCourseError(
               err instanceof Error
                 ? err.message
-                : "Unable to load published courses."
+                : "Unable to load published courses.",
             );
           }
         }
@@ -431,7 +393,7 @@ export default function StudentDashboardPage() {
           setError(
             err instanceof Error
               ? err.message
-              : "Something went wrong while loading your dashboard."
+              : "Something went wrong while loading your dashboard.",
           );
         }
       } finally {
@@ -461,23 +423,17 @@ export default function StudentDashboardPage() {
 
     try {
       if (token) {
-        const response = await fetch(
-          `${API_BASE_URL}/auth/logout`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-              Accept: "application/json",
-            },
-          }
-        );
+        const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+        });
 
         if (!response.ok) {
-          console.error(
-            "Backend logout returned status:",
-            response.status
-          );
+          console.error("Backend logout returned status:", response.status);
         }
       }
     } catch (err) {
@@ -501,26 +457,23 @@ export default function StudentDashboardPage() {
   const studentName = student?.fullName || "Student";
   const studentInitials = getStudentInitials(studentName);
 
-  const totalCompletedLessons =
-    statistics?.totalLessonsCompleted || 0;
+  const totalCompletedLessons = statistics?.totalLessonsCompleted || 0;
 
   const averageProgress = Math.min(
     100,
-    Math.max(0, statistics?.averageProgress || 0)
+    Math.max(0, statistics?.averageProgress || 0),
   );
 
   // Search through ALL published courses.
   const filteredCourses = courses.filter((course) =>
     `${course.title} ${course.category} ${course.instructor} ${course.description}`
       .toLowerCase()
-      .includes(searchQuery.toLowerCase())
+      .includes(searchQuery.toLowerCase()),
   );
 
   const maxActivity = Math.max(
-    ...weeklyActivity.map((item) =>
-      getNumber(item.minutes)
-    ),
-    1
+    ...weeklyActivity.map((item) => getNumber(item.minutes)),
+    1,
   );
 
   /* =======================================================
@@ -562,8 +515,7 @@ export default function StudentDashboardPage() {
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-slate-500">
-            {error ||
-              "We could not retrieve your student information."}
+            {error || "We could not retrieve your student information."}
           </p>
 
           <button
@@ -598,11 +550,7 @@ export default function StudentDashboardPage() {
       <button
         type="button"
         onClick={() => setMenuOpen(!menuOpen)}
-        aria-label={
-          menuOpen
-            ? "Close navigation menu"
-            : "Open navigation menu"
-        }
+        aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
         className="fixed left-4 top-4 z-50 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#0A66EC] shadow-lg lg:hidden"
       >
         {menuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -624,9 +572,7 @@ export default function StudentDashboardPage() {
 
         <aside
           className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-blue-100 bg-white px-5 py-7 transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
-            menuOpen
-              ? "translate-x-0"
-              : "-translate-x-full"
+            menuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
           {/* LOGO */}
@@ -680,12 +626,7 @@ export default function StudentDashboardPage() {
                   <Icon size={19} />
                   <span>{item.label}</span>
 
-                  {active && (
-                    <ChevronRight
-                      className="ml-auto"
-                      size={17}
-                    />
-                  )}
+                  {active && <ChevronRight className="ml-auto" size={17} />}
                 </Link>
               );
             })}
@@ -794,8 +735,8 @@ export default function StudentDashboardPage() {
 
               <p className="mt-3 max-w-xl text-sm leading-7 text-blue-50 sm:text-base">
                 Build your skills one lesson at a time. Explore courses,
-                practise what you learn, and work towards your technology
-                career goals.
+                practise what you learn, and work towards your technology career
+                goals.
               </p>
 
               <Link
@@ -836,17 +777,12 @@ export default function StudentDashboardPage() {
             {/* SEARCH */}
 
             <div className="mb-5 flex items-center gap-3 rounded-xl border border-blue-100 bg-white px-4 py-3">
-              <Search
-                size={19}
-                className="shrink-0 text-slate-400"
-              />
+              <Search size={19} className="shrink-0 text-slate-400" />
 
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(event) =>
-                  setSearchQuery(event.target.value)
-                }
+                onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search all published courses..."
                 aria-label="Search all published courses"
                 className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
@@ -880,9 +816,7 @@ export default function StudentDashboardPage() {
                 {filteredCourses.map((course) => {
                   const Icon = getCourseIcon(course.category);
 
-                  const courseColor = getCourseColor(
-                    course.category
-                  );
+                  const courseColor = getCourseColor(course.category);
 
                   const totalLessons = course.lessons.length;
 
@@ -941,19 +875,13 @@ export default function StudentDashboardPage() {
 
                       <div className="mt-5 flex flex-wrap items-center gap-4 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-2">
-                          <BookOpen
-                            size={15}
-                            className="text-[#0A66EC]"
-                          />
+                          <BookOpen size={15} className="text-[#0A66EC]" />
                           {totalLessons}{" "}
                           {totalLessons === 1 ? "lesson" : "lessons"}
                         </span>
 
                         <span className="inline-flex items-center gap-2">
-                          <Clock3
-                            size={15}
-                            className="text-[#0A66EC]"
-                          />
+                          <Clock3 size={15} className="text-[#0A66EC]" />
                           {course.duration}
                         </span>
 
@@ -966,10 +894,15 @@ export default function StudentDashboardPage() {
 
                       <Link
                         href={`/student/learn/${encodeURIComponent(course.slug)}`}
-                        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-50 px-4 py-3 text-sm font-bold text-[#0A66EC] transition hover:bg-[#0A66EC] hover:text-white"
+                        aria-label={`View ${course.title} course and lessons`}
+                        className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-4 py-3 text-center text-sm font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#185EC1] hover:shadow-lg hover:shadow-blue-200/60 active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 sm:min-h-[52px]"
                       >
-                        View course and lessons{" "}
-                        <ArrowRight size={16} />
+                        <BookOpen size={18} className="shrink-0" />
+                        <span>View course and lessons</span>
+                        <ArrowRight
+                          size={17}
+                          className="shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+                        />
                       </Link>
                     </article>
                   );
@@ -977,10 +910,7 @@ export default function StudentDashboardPage() {
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-blue-200 bg-white p-10 text-center">
-                <Search
-                  className="mx-auto text-[#5B99F6]"
-                  size={32}
-                />
+                <Search className="mx-auto text-[#5B99F6]" size={32} />
 
                 <h4 className="mt-3 font-bold text-slate-900">
                   {searchQuery
@@ -1041,30 +971,21 @@ export default function StudentDashboardPage() {
                         className="w-full max-w-10 rounded-t-lg bg-[#5B99F6] transition hover:bg-[#0A66EC]"
                         style={{
                           height: `${
-                            (getNumber(item.minutes) /
-                              maxActivity) *
-                            100
+                            (getNumber(item.minutes) / maxActivity) * 100
                           }%`,
                           minHeight:
-                            getNumber(item.minutes) > 0
-                              ? "4px"
-                              : "0px",
+                            getNumber(item.minutes) > 0 ? "4px" : "0px",
                         }}
                         title={`${item.minutes} minutes`}
                       />
 
-                      <span className="text-xs text-slate-500">
-                        {item.day}
-                      </span>
+                      <span className="text-xs text-slate-500">{item.day}</span>
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="mt-8 flex h-36 flex-col items-center justify-center rounded-xl bg-blue-50/60 text-center">
-                  <CalendarDays
-                    size={27}
-                    className="text-[#5B99F6]"
-                  />
+                  <CalendarDays size={27} className="text-[#5B99F6]" />
 
                   <p className="mt-3 text-sm font-semibold text-slate-600">
                     No activity recorded yet
@@ -1077,7 +998,8 @@ export default function StudentDashboardPage() {
               )}
 
               <p className="mt-5 text-xs leading-5 text-slate-400">
-                Your weekly study activity will update when learning activity tracking is connected.
+                Your weekly study activity will update when learning activity
+                tracking is connected.
               </p>
             </div>
 
@@ -1115,16 +1037,14 @@ export default function StudentDashboardPage() {
                   <div
                     className="h-full rounded-full bg-[#0A66EC] transition-all duration-500"
                     style={{
-                      width: `${Math.min(
-                        100,
-                        totalCompletedLessons * 5
-                      )}%`,
+                      width: `${Math.min(100, totalCompletedLessons * 5)}%`,
                     }}
                   />
                 </div>
 
                 <p className="mt-4 text-sm leading-6 text-slate-500">
-                  Keep showing up. Every lesson you complete is progress towards your technology career goals.
+                  Keep showing up. Every lesson you complete is progress towards
+                  your technology career goals.
                 </p>
               </div>
 
@@ -1132,8 +1052,7 @@ export default function StudentDashboardPage() {
                 href="/programmes"
                 className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#0A66EC] hover:text-[#185EC1]"
               >
-                Discover more programmes{" "}
-                <ArrowRight size={16} />
+                Discover more programmes <ArrowRight size={16} />
               </Link>
             </div>
           </section>
@@ -1143,9 +1062,7 @@ export default function StudentDashboardPage() {
           <section className="mt-6 rounded-2xl border border-blue-100 bg-white p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-extrabold text-slate-900">
-                  Your account
-                </h3>
+                <h3 className="font-extrabold text-slate-900">Your account</h3>
 
                 <p className="mt-1 text-sm text-slate-500">
                   Signed in as {student.email}
@@ -1192,23 +1109,14 @@ type StatCardProps = {
   description: string;
 };
 
-function StatCard({
-  icon: Icon,
-  title,
-  value,
-  description,
-}: StatCardProps) {
+function StatCard({ icon: Icon, title, value, description }: StatCardProps) {
   return (
     <article className="rounded-2xl border border-blue-100 bg-white p-5 transition hover:shadow-md hover:shadow-blue-100/70">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-slate-500">
-            {title}
-          </p>
+          <p className="text-sm font-medium text-slate-500">{title}</p>
 
-          <p className="mt-3 text-3xl font-extrabold text-slate-900">
-            {value}
-          </p>
+          <p className="mt-3 text-3xl font-extrabold text-slate-900">{value}</p>
         </div>
 
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#0A66EC]">
@@ -1216,9 +1124,7 @@ function StatCard({
         </div>
       </div>
 
-      <p className="mt-3 text-xs leading-5 text-slate-400">
-        {description}
-      </p>
+      <p className="mt-3 text-xs leading-5 text-slate-400">{description}</p>
     </article>
   );
 }

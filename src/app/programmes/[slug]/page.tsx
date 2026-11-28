@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -17,24 +17,97 @@ import {
   ShieldCheck,
   Sparkles,
   Target,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 
 import Navbar from "@/src/components/Navbar";
 import Footer from "@/src/components/Footer";
-import { courses } from "@/src/lib/courses";
 import {
   curricula,
   type Curriculum,
 } from "@/src/lib/curriculum";
 
+/* =====================================================
+   TYPES
+===================================================== */
+
+type CourseLesson = {
+  _id?: string;
+  title: string;
+  description?: string;
+  videoUrl?: string;
+};
+
+type Course = {
+  _id: string;
+  title: string;
+  slug: string;
+  category: string;
+  description: string;
+  instructor: string;
+  duration: string;
+  level: string;
+  image?: string;
+  price?: string;
+  lessons: CourseLesson[];
+  isPublished?: boolean;
+};
+
+type ApiResponse = {
+  success?: boolean;
+  message?: string;
+  data?: Course | { course?: Course };
+  course?: Course;
+};
+
+/* =====================================================
+   API CONFIGURATION
+===================================================== */
+
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://database-dlearning.onrender.com"
+).replace(/\/+$/, "");
+
+const API_BASE_URL = API_URL.endsWith("/api")
+  ? API_URL
+  : `${API_URL}/api`;
+
+/* =====================================================
+   DEFAULT CURRICULUM
+===================================================== */
+
 function createDefaultCurriculum(
   title: string,
   level: string,
+  duration: string,
+  lessons: CourseLesson[]
 ): Curriculum {
+  const safeLessons = lessons.length
+    ? lessons
+    : [
+        {
+          title: `Introduction to ${title}`,
+        },
+        {
+          title: "Understanding the fundamentals",
+        },
+        {
+          title: "Practical examples and exercises",
+        },
+      ];
+
+  const moduleLessons = safeLessons.map((lesson, index) => ({
+    title: lesson.title,
+    duration: "Self-paced",
+    preview: index === 0,
+  }));
+
   return {
     subtitle: `Develop practical skills in ${title} through structured lessons and hands-on learning.`,
-    duration: "6 weeks",
-    level,
+    duration: duration || "Self-paced",
+    level: level || "Beginner",
     outcomes: [
       `Understand the core concepts of ${title}.`,
       "Practise your knowledge through guided exercises.",
@@ -48,90 +121,41 @@ function createDefaultCurriculum(
     ],
     modules: [
       {
-        title: "Module 1: Introduction and Fundamentals",
+        title: "Programme Lessons",
         description:
-          "Build a foundation before moving to advanced topics.",
-        lessons: [
-          {
-            title: `Introduction to ${title}`,
-            duration: "10 min",
-            preview: true,
-          },
-          {
-            title: "Core concepts and terminology",
-            duration: "20 min",
-          },
-          {
-            title: "Setting up your learning environment",
-            duration: "20 min",
-          },
-        ],
-      },
-      {
-        title: "Module 2: Essential Skills",
-        description:
-          "Learn the tools and techniques used in this field.",
-        lessons: [
-          {
-            title: "Understanding the tools",
-            duration: "25 min",
-          },
-          {
-            title: "Working through practical examples",
-            duration: "30 min",
-          },
-          {
-            title: "Common mistakes and best practices",
-            duration: "20 min",
-          },
-        ],
-      },
-      {
-        title: "Module 3: Guided Practice",
-        description:
-          "Strengthen your understanding through exercises.",
-        lessons: [
-          {
-            title: "Follow a practical walkthrough",
-            duration: "30 min",
-          },
-          {
-            title: "Complete a guided exercise",
-            duration: "35 min",
-          },
-          {
-            title: "Review your work",
-            duration: "20 min",
-          },
-        ],
-      },
-      {
-        title: "Module 4: Final Project",
-        description:
-          "Bring your new knowledge together.",
-        lessons: [
-          {
-            title: "Plan your project",
-            duration: "20 min",
-          },
-          {
-            title: "Build your project",
-            duration: "45 min",
-          },
-          {
-            title: "Review and present your results",
-            duration: "25 min",
-          },
-        ],
+          "Follow the course lessons in order and build your understanding step by step.",
+        lessons: moduleLessons,
       },
     ],
   };
 }
 
 /* =====================================================
+   API RESPONSE HANDLER
+===================================================== */
+
+function extractCourse(result: ApiResponse): Course | null {
+  if (result.data && "title" in result.data) {
+    return result.data as Course;
+  }
+
+  if (
+    result.data &&
+    "course" in result.data &&
+    result.data.course
+  ) {
+    return result.data.course;
+  }
+
+  if (result.course) {
+    return result.course;
+  }
+
+  return null;
+}
+
+/* =====================================================
    PAGE WRAPPER
-   Keep useParams inside the component rendered by
-   Suspense, not inside this outer page component.
 ===================================================== */
 
 export default function ProgrammeDetailsPage() {
@@ -141,6 +165,10 @@ export default function ProgrammeDetailsPage() {
     </Suspense>
   );
 }
+
+/* =====================================================
+   LOADING COMPONENT
+===================================================== */
 
 function ProgrammeLoading() {
   return (
@@ -159,9 +187,10 @@ function ProgrammeLoading() {
         }}
       >
         <div>
-          <BookOpen
+          <Loader2
             size={42}
-            color="#289ed8"
+            color="#0A66EC"
+            className="animate-spin"
             style={{ margin: "0 auto 18px" }}
           />
 
@@ -192,45 +221,169 @@ function ProgrammeLoading() {
 }
 
 /* =====================================================
-   PROGRAMME DETAILS
+   PROGRAMME DETAILS CONTENT
 ===================================================== */
 
 function ProgrammeDetailsContent() {
-  const params = useParams<{
-    slug: string | string[];
-  }>();
+  const params = useParams<{ slug: string }>();
+  const slug = Array.isArray(params.slug)
+    ? params.slug[0]
+    : params.slug;
 
-  const rawSlug = params?.slug;
+  const [course, setCourse] = useState<Course | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const slug = Array.isArray(rawSlug)
-    ? rawSlug[0]
-    : rawSlug;
+  const [openModules, setOpenModules] = useState<number[]>([0]);
 
-  const course = courses.find(
-    (item) => item.slug === slug,
+  /* ================================================
+     FETCH COURSE FROM BACKEND
+  ================================================ */
+
+  const fetchCourse = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!slug) return;
+
+      try {
+        setError("");
+
+        const response = await fetch(
+          `${API_BASE_URL}/courses/${encodeURIComponent(slug)}`,
+          {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+            },
+            cache: "no-store",
+            signal,
+          }
+        );
+
+        const result: ApiResponse = await response.json();
+
+        if (!response.ok || result.success === false) {
+          throw new Error(
+            result.message || "Unable to load this programme."
+          );
+        }
+
+        const receivedCourse = extractCourse(result);
+
+        if (!receivedCourse) {
+          throw new Error(
+            "The course was not found in the API response."
+          );
+        }
+
+        const normalizedCourse: Course = {
+          ...receivedCourse,
+          image: receivedCourse.image || "",
+          category: receivedCourse.category || "General",
+          description: receivedCourse.description || "",
+          instructor:
+            receivedCourse.instructor || "Decent Learning",
+          duration: receivedCourse.duration || "Self-paced",
+          level: receivedCourse.level || "Beginner",
+          lessons: Array.isArray(receivedCourse.lessons)
+            ? receivedCourse.lessons
+            : [],
+        };
+
+        setCourse(normalizedCourse);
+        setOpenModules([0]);
+      } catch (err) {
+        if (
+          err instanceof Error &&
+          err.name === "AbortError"
+        ) {
+          return;
+        }
+
+        console.error("Programme details error:", err);
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Something went wrong while loading this programme."
+        );
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [slug]
   );
 
-  const curriculum: Curriculum | undefined = course
-    ? curricula[course.slug] ??
+  useEffect(() => {
+    const controller = new AbortController();
+
+    setLoading(true);
+    void fetchCourse(controller.signal);
+
+    return () => {
+      controller.abort();
+    };
+  }, [fetchCourse]);
+
+  /* ================================================
+     CURRICULUM
+  ================================================ */
+
+  const curriculum = useMemo(() => {
+    if (!course) return null;
+
+    return (
+      curricula[course.slug] ??
       createDefaultCurriculum(
         course.title,
         course.level,
+        course.duration,
+        course.lessons
       )
-    : undefined;
+    );
+  }, [course]);
 
-  const [openModules, setOpenModules] = useState<number[]>([
-    0,
-  ]);
+  /* ================================================
+     MODULE CONTROLS
+  ================================================ */
 
   const toggleModule = (index: number) => {
     setOpenModules((current) =>
       current.includes(index)
         ? current.filter((item) => item !== index)
-        : [...current, index],
+        : [...current, index]
     );
   };
 
-  if (!course || !curriculum) {
+  const allModulesOpen =
+    !!curriculum &&
+    curriculum.modules.length > 0 &&
+    openModules.length === curriculum.modules.length;
+
+  const toggleAllModules = () => {
+    if (!curriculum) return;
+
+    setOpenModules(
+      allModulesOpen
+        ? []
+        : curriculum.modules.map((_, index) => index)
+    );
+  };
+
+  /* ================================================
+     LOADING STATE
+  ================================================ */
+
+  if (loading) {
+    return <ProgrammeLoading />;
+  }
+
+  /* ================================================
+     ERROR / NOT FOUND STATE
+  ================================================ */
+
+  if (error || !course || !curriculum) {
     return (
       <>
         <Navbar />
@@ -251,7 +404,7 @@ function ProgrammeDetailsContent() {
           >
             <BookOpen
               size={44}
-              color="#289ed8"
+              color="#0A66EC"
               style={{ margin: "0 auto 18px" }}
             />
 
@@ -262,7 +415,7 @@ function ProgrammeDetailsContent() {
                 color: "#102b46",
               }}
             >
-              Programme not found
+              {error ? "Unable to load programme" : "Programme not found"}
             </h1>
 
             <p
@@ -272,25 +425,49 @@ function ProgrammeDetailsContent() {
                 lineHeight: 1.8,
               }}
             >
-              This programme may not exist or its address
-              may be incorrect. Explore our available
-              programmes to find another course.
+              {error ||
+                "This programme may not exist or may no longer be available."}
             </p>
 
-            <Link
-              href="/programmes"
-              className="primary-btn"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                textDecoration: "none",
-              }}
-            >
-              Browse Programmes
-              <ArrowRight size={16} />
-            </Link>
+            {error && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  void fetchCourse();
+                }}
+                className="primary-btn"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  marginBottom: 15,
+                  border: 0,
+                  cursor: "pointer",
+                }}
+              >
+                <RefreshCw size={16} />
+                Try Again
+              </button>
+            )}
+
+            <div>
+              <Link
+                href="/programmes"
+                className="primary-btn"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  textDecoration: "none",
+                }}
+              >
+                Browse Programmes
+                <ArrowRight size={16} />
+              </Link>
+            </div>
           </div>
         </main>
 
@@ -299,11 +476,11 @@ function ProgrammeDetailsContent() {
     );
   }
 
-  const totalLessons = curriculum.modules.reduce(
-    (total, module) =>
-      total + module.lessons.length,
-    0,
-  );
+  /* ================================================
+     COURSE STATISTICS
+  ================================================ */
+
+  const totalLessons = course.lessons.length;
 
   const totalMinutes = curriculum.modules.reduce(
     (total, module) =>
@@ -312,14 +489,10 @@ function ProgrammeDetailsContent() {
         (minutes, lesson) =>
           minutes +
           (Number.parseInt(lesson.duration, 10) || 0),
-        0,
+        0
       ),
-    0,
+    0
   );
-
-  const allModulesOpen =
-    curriculum.modules.length > 0 &&
-    openModules.length === curriculum.modules.length;
 
   return (
     <>
@@ -332,7 +505,7 @@ function ProgrammeDetailsContent() {
           style={{
             padding: "55px 0 65px",
             background:
-              "radial-gradient(ellipse at 85% 20%, #eaf7ff, transparent 35%), #f5f8ff",
+              "radial-gradient(ellipse at 85% 20%, #DCEBFF, transparent 35%), #F4F8FF",
           }}
         >
           <div className="container">
@@ -443,7 +616,7 @@ function ProgrammeDetailsContent() {
                         display: "inline",
                         verticalAlign: "middle",
                         marginRight: 6,
-                        color: "#289ed8",
+                        color: "#0A66EC",
                       }}
                     />
                     {curriculum.duration}
@@ -456,7 +629,7 @@ function ProgrammeDetailsContent() {
                         display: "inline",
                         verticalAlign: "middle",
                         marginRight: 6,
-                        color: "#289ed8",
+                        color: "#0A66EC",
                       }}
                     />
                     {totalLessons} lessons
@@ -469,7 +642,7 @@ function ProgrammeDetailsContent() {
                         display: "inline",
                         verticalAlign: "middle",
                         marginRight: 6,
-                        color: "#289ed8",
+                        color: "#0A66EC",
                       }}
                     />
                     Self-paced learning
@@ -503,26 +676,14 @@ function ProgrammeDetailsContent() {
 
                   <span
                     style={{
-                      color: "#1677ad",
+                      color: "#185EC1",
                       fontWeight: 800,
                       fontSize: 13,
                     }}
                   >
-                    {course.price}
+                    {course.price || "Free"}
                   </span>
                 </div>
-
-                <p
-                  style={{
-                    color: "#7b8795",
-                    fontSize: 11,
-                    lineHeight: 1.7,
-                    marginTop: 14,
-                  }}
-                >
-                  Course information and lesson outlines
-                  are currently demonstration content.
-                </p>
               </motion.div>
 
               {/* PROGRAMME IMAGE */}
@@ -541,16 +702,30 @@ function ProgrammeDetailsContent() {
                   boxShadow: "0 20px 50px #102b4615",
                 }}
               >
-                <img
-                  src={course.image}
-                  alt={course.title}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    aspectRatio: "4 / 3",
-                    objectFit: "cover",
-                  }}
-                />
+                {course.image ? (
+                  <img
+                    src={course.image}
+                    alt={course.title}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      aspectRatio: "4 / 3",
+                      objectFit: "cover",
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      display: "grid",
+                      placeItems: "center",
+                      width: "100%",
+                      aspectRatio: "4 / 3",
+                      color: "#0A66EC",
+                    }}
+                  >
+                    <BookOpen size={65} />
+                  </div>
+                )}
               </motion.div>
             </div>
           </div>
@@ -572,7 +747,7 @@ function ProgrammeDetailsContent() {
             {/* MAIN CONTENT */}
 
             <div>
-              {/* LEARNING OUTCOMES HEADING */}
+              {/* LEARNING OUTCOMES */}
 
               <div className="section-heading">
                 <div className="eyebrow">
@@ -588,8 +763,6 @@ function ProgrammeDetailsContent() {
                   activities.
                 </p>
               </div>
-
-              {/* LEARNING OUTCOMES */}
 
               <div
                 className="outcomes-grid"
@@ -608,7 +781,7 @@ function ProgrammeDetailsContent() {
                       display: "flex",
                       alignItems: "flex-start",
                       gap: 10,
-                      border: "1px solid #dcebf5",
+                      border: "1px solid #DCE8FA",
                       borderRadius: 10,
                       padding: 16,
                       fontSize: 13,
@@ -618,7 +791,7 @@ function ProgrammeDetailsContent() {
                   >
                     <CheckCircle2
                       size={19}
-                      color="#289ed8"
+                      color="#0A66EC"
                       style={{
                         flexShrink: 0,
                         marginTop: 2,
@@ -659,15 +832,7 @@ function ProgrammeDetailsContent() {
               >
                 <button
                   type="button"
-                  onClick={() =>
-                    setOpenModules(
-                      allModulesOpen
-                        ? []
-                        : curriculum.modules.map(
-                            (_, index) => index,
-                          ),
-                    )
-                  }
+                  onClick={toggleAllModules}
                   className="outline-btn"
                   style={{
                     background: "#fff",
@@ -690,214 +855,193 @@ function ProgrammeDetailsContent() {
                   gap: 12,
                 }}
               >
-                {curriculum.modules.map(
-                  (module, index) => {
-                    const isOpen =
-                      openModules.includes(index);
+                {curriculum.modules.map((module, index) => {
+                  const isOpen = openModules.includes(index);
 
-                    return (
-                      <div
-                        key={module.title}
+                  return (
+                    <div
+                      key={module.title}
+                      style={{
+                        overflow: "hidden",
+                        border: "1px solid #DCE8FA",
+                        borderRadius: 12,
+                        background: "#fff",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleModule(index)}
+                        aria-expanded={isOpen}
                         style={{
-                          overflow: "hidden",
-                          border: "1px solid #dcebf5",
-                          borderRadius: 12,
-                          background: "#fff",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 15,
+                          width: "100%",
+                          border: 0,
+                          padding: "19px 20px",
+                          textAlign: "left",
+                          background: isOpen
+                            ? "#F4F8FF"
+                            : "#fff",
+                          color: "#102b46",
+                          cursor: "pointer",
                         }}
                       >
-                        {/* MODULE HEADER */}
+                        <span>
+                          <strong
+                            style={{
+                              display: "block",
+                              fontSize: 14,
+                              lineHeight: 1.6,
+                            }}
+                          >
+                            {module.title}
+                          </strong>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            toggleModule(index)
-                          }
-                          aria-expanded={isOpen}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 15,
-                            width: "100%",
-                            border: 0,
-                            padding: "19px 20px",
-                            textAlign: "left",
-                            background: isOpen
-                              ? "#eaf7ff"
-                              : "#fff",
-                            color: "#102b46",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <span>
-                            <strong
-                              style={{
-                                display: "block",
-                                fontSize: 14,
-                                lineHeight: 1.6,
-                              }}
-                            >
-                              {module.title}
-                            </strong>
-
-                            <span
-                              style={{
-                                display: "block",
-                                color: "#687586",
-                                fontSize: 12,
-                                marginTop: 5,
-                                lineHeight: 1.6,
-                              }}
-                            >
-                              {module.description}
-                            </span>
-
-                            <span
-                              style={{
-                                display: "block",
-                                color: "#1677ad",
-                                fontSize: 11,
-                                marginTop: 7,
-                              }}
-                            >
-                              {module.lessons.length} lessons
-                            </span>
+                          <span
+                            style={{
+                              display: "block",
+                              color: "#687586",
+                              fontSize: 12,
+                              marginTop: 5,
+                              lineHeight: 1.6,
+                            }}
+                          >
+                            {module.description}
                           </span>
 
-                          <ChevronDown
-                            size={19}
+                          <span
                             style={{
-                              flexShrink: 0,
-                              transform: isOpen
-                                ? "rotate(180deg)"
-                                : "rotate(0deg)",
-                              transition:
-                                "transform 180ms ease",
+                              display: "block",
+                              color: "#185EC1",
+                              fontSize: 11,
+                              marginTop: 7,
                             }}
-                          />
-                        </button>
+                          >
+                            {module.lessons.length} lessons
+                          </span>
+                        </span>
 
-                        {/* MODULE LESSONS */}
+                        <ChevronDown
+                          size={19}
+                          style={{
+                            flexShrink: 0,
+                            transform: isOpen
+                              ? "rotate(180deg)"
+                              : "rotate(0deg)",
+                            transition: "transform 180ms ease",
+                          }}
+                        />
+                      </button>
 
-                        <AnimatePresence initial={false}>
-                          {isOpen && (
-                            <motion.div
-                              initial={{
-                                height: 0,
-                                opacity: 0,
-                              }}
-                              animate={{
-                                height: "auto",
-                                opacity: 1,
-                              }}
-                              exit={{
-                                height: 0,
-                                opacity: 0,
-                              }}
-                              transition={{
-                                duration: 0.22,
-                              }}
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{
+                              height: 0,
+                              opacity: 0,
+                            }}
+                            animate={{
+                              height: "auto",
+                              opacity: 1,
+                            }}
+                            exit={{
+                              height: 0,
+                              opacity: 0,
+                            }}
+                            transition={{
+                              duration: 0.22,
+                            }}
+                            style={{
+                              overflow: "hidden",
+                            }}
+                          >
+                            <div
                               style={{
-                                overflow: "hidden",
+                                borderTop: "1px solid #DCE8FA",
+                                padding: "5px 20px",
                               }}
                             >
-                              <div
-                                style={{
-                                  borderTop:
-                                    "1px solid #dcebf5",
-                                  padding: "5px 20px",
-                                }}
-                              >
-                                {module.lessons.map(
-                                  (lesson) => (
-                                    <div
-                                      key={lesson.title}
+                              {module.lessons.map((lesson, lessonIndex) => (
+                                <div
+                                  key={`${lesson.title}-${lessonIndex}`}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: 12,
+                                    padding: "15px 0",
+                                    borderBottom: "1px solid #f0f2f5",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: 10,
+                                      minWidth: 0,
+                                    }}
+                                  >
+                                    <PlayCircle
+                                      size={18}
+                                      color="#0A66EC"
                                       style={{
-                                        display: "flex",
-                                        alignItems:
-                                          "center",
-                                        justifyContent:
-                                          "space-between",
-                                        gap: 12,
-                                        padding: "15px 0",
-                                        borderBottom:
-                                          "1px solid #f0f2f5",
+                                        flexShrink: 0,
+                                      }}
+                                    />
+
+                                    <span
+                                      style={{
+                                        fontSize: 13,
+                                        lineHeight: 1.6,
                                       }}
                                     >
-                                      <div
+                                      {lesson.title}
+                                    </span>
+                                  </div>
+
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: 10,
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    {lesson.preview && (
+                                      <span
                                         style={{
-                                          display: "flex",
-                                          alignItems:
-                                            "center",
-                                          gap: 10,
-                                          minWidth: 0,
+                                          borderRadius: 20,
+                                          padding: "5px 8px",
+                                          background: "#DCEBFF",
+                                          color: "#185EC1",
+                                          fontSize: 10,
+                                          fontWeight: 800,
                                         }}
                                       >
-                                        <PlayCircle
-                                          size={18}
-                                          color="#289ed8"
-                                          style={{
-                                            flexShrink: 0,
-                                          }}
-                                        />
+                                        Preview
+                                      </span>
+                                    )}
 
-                                        <span
-                                          style={{
-                                            fontSize: 13,
-                                            lineHeight: 1.6,
-                                          }}
-                                        >
-                                          {lesson.title}
-                                        </span>
-                                      </div>
-
-                                      <div
-                                        style={{
-                                          display: "flex",
-                                          alignItems:
-                                            "center",
-                                          gap: 10,
-                                          flexShrink: 0,
-                                        }}
-                                      >
-                                        {lesson.preview && (
-                                          <span
-                                            style={{
-                                              borderRadius: 20,
-                                              padding:
-                                                "5px 8px",
-                                              background:
-                                                "#eaf7ff",
-                                              color:
-                                                "#1677ad",
-                                              fontSize: 10,
-                                              fontWeight: 800,
-                                            }}
-                                          >
-                                            Preview
-                                          </span>
-                                        )}
-
-                                        <span
-                                          style={{
-                                            color: "#687586",
-                                            fontSize: 11,
-                                          }}
-                                        >
-                                          {lesson.duration}
-                                        </span>
-                                      </div>
-                                    </div>
-                                  ),
-                                )}
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    );
-                  },
-                )}
+                                    <span
+                                      style={{
+                                        color: "#687586",
+                                        fontSize: 11,
+                                      }}
+                                    >
+                                      {lesson.duration}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -908,15 +1052,13 @@ function ProgrammeDetailsContent() {
               style={{
                 position: "sticky",
                 top: 110,
-                border: "1px solid #dcebf5",
+                border: "1px solid #DCE8FA",
                 borderRadius: 14,
                 padding: 24,
                 background: "#fff",
                 boxShadow: "0 10px 35px #102b4608",
               }}
             >
-              {/* SIDEBAR TITLE */}
-
               <div
                 style={{
                   display: "flex",
@@ -956,23 +1098,12 @@ function ProgrammeDetailsContent() {
                 </div>
               </div>
 
-              {/* PROGRAMME STATISTICS */}
-
               {[
                 ["Difficulty", curriculum.level],
-                [
-                  "Estimated duration",
-                  curriculum.duration,
-                ],
-                [
-                  "Total modules",
-                  String(curriculum.modules.length),
-                ],
+                ["Estimated duration", curriculum.duration],
+                ["Total modules", String(curriculum.modules.length)],
                 ["Total lessons", String(totalLessons)],
-                [
-                  "Lesson outline",
-                  `${totalMinutes} minutes`,
-                ],
+                ["Instructor", course.instructor],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -981,30 +1112,19 @@ function ProgrammeDetailsContent() {
                     justifyContent: "space-between",
                     gap: 12,
                     padding: "14px 0",
-                    borderBottom:
-                      "1px solid #edf0f4",
+                    borderBottom: "1px solid #edf0f4",
                     fontSize: 12,
                   }}
                 >
-                  <span
-                    style={{
-                      color: "#687586",
-                    }}
-                  >
+                  <span style={{ color: "#687586" }}>
                     {label}
                   </span>
 
-                  <strong
-                    style={{
-                      textAlign: "right",
-                    }}
-                  >
+                  <strong style={{ textAlign: "right" }}>
                     {value}
                   </strong>
                 </div>
               ))}
-
-              {/* ENROLL BUTTON */}
 
               <div style={{ marginTop: 24 }}>
                 <Link
@@ -1025,8 +1145,6 @@ function ProgrammeDetailsContent() {
                 </Link>
               </div>
 
-              {/* REGISTRATION NOTICE */}
-
               <p
                 style={{
                   color: "#687586",
@@ -1041,23 +1159,19 @@ function ProgrammeDetailsContent() {
                     display: "inline",
                     verticalAlign: "middle",
                     marginRight: 5,
-                    color: "#289ed8",
+                    color: "#0A66EC",
                   }}
                 />
 
-                Registration and course enrollment will be
-                connected to the secure learning system
-                in a later step.
+                Sign in or register to continue your learning journey.
               </p>
-
-              {/* CONTACT CARD */}
 
               <div
                 style={{
                   marginTop: 24,
                   padding: 16,
                   borderRadius: 10,
-                  background: "#eaf7ff",
+                  background: "#F4F8FF",
                 }}
               >
                 <div className="eyebrow">
@@ -1083,7 +1197,7 @@ function ProgrammeDetailsContent() {
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 6,
-                    color: "#1677ad",
+                    color: "#185EC1",
                     fontSize: 12,
                     fontWeight: 800,
                     textDecoration: "none",
