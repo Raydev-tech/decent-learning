@@ -17,19 +17,26 @@ import {
 
 import { courseCategories } from "@/src/lib/courses";
 import Navbar from "@/src/components/Navbar";
-import CourseCard from "@/src/components/CourseCard";
+import CourseCard, {
+  type Course as CourseCardType,
+} from "@/src/components/CourseCard";
 import Footer from "@/src/components/Footer";
 
-type Course = {
+// =====================================
+// BACKEND COURSE TYPE
+// =====================================
+
+type BackendCourse = {
   _id: string;
   title: string;
   slug: string;
-  category: string;
-  description: string;
-  instructor: string;
-  duration: string;
-  level: string;
+  category?: string;
+  description?: string;
+  instructor?: string;
+  duration?: string;
+  level?: string;
   image?: string;
+  price?: string;
   lessons?: {
     _id?: string;
     title: string;
@@ -39,12 +46,25 @@ type Course = {
   isPublished?: boolean;
 };
 
+// The additional properties are used for searching and filtering.
+// CourseCardType remains the source of truth for the card component.
+
+type DisplayCourse = CourseCardType & {
+  _id: string;
+  instructor: string;
+  duration: string;
+};
+
 type ApiResponse = {
   success?: boolean;
   message?: string;
-  data?: Course[] | { courses?: Course[] };
-  courses?: Course[];
+  data?: BackendCourse[] | { courses?: BackendCourse[] };
+  courses?: BackendCourse[];
 };
+
+// =====================================
+// API CONFIGURATION
+// =====================================
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ||
@@ -55,7 +75,11 @@ const API_BASE_URL = API_URL.endsWith("/api")
   ? API_URL
   : `${API_URL}/api`;
 
-function extractCourses(result: ApiResponse): Course[] {
+// =====================================
+// EXTRACT COURSES FROM API RESPONSE
+// =====================================
+
+function extractCourses(result: ApiResponse): BackendCourse[] {
   if (Array.isArray(result.data)) {
     return result.data;
   }
@@ -67,8 +91,48 @@ function extractCourses(result: ApiResponse): Course[] {
   return result.courses ?? [];
 }
 
+// =====================================
+// FORMAT BACKEND COURSES
+// =====================================
+
+function formatCourses(
+  receivedCourses: BackendCourse[]
+): DisplayCourse[] {
+  return receivedCourses
+    .filter(
+      (course) =>
+        Boolean(course._id) &&
+        Boolean(course.title) &&
+        Boolean(course.slug) &&
+        course.isPublished === true
+    )
+    .map((course) => ({
+      _id: course._id,
+      title: course.title,
+      slug: course.slug,
+      category: course.category || "General",
+      description:
+        course.description ||
+        "Explore this course and start developing practical skills.",
+      instructor: course.instructor || "Decent Learning",
+      duration: course.duration || "Self-paced",
+      level: course.level || "Beginner",
+      image: course.image || "/course-placeholder.png",
+      price: course.price || "Free",
+
+      // CourseCard expects an array of lesson objects.
+      lessons: Array.isArray(course.lessons)
+        ? course.lessons
+        : [],
+    }));
+}
+
+// =====================================
+// PROGRAMMES PAGE
+// =====================================
+
 export default function ProgrammesPage() {
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<DisplayCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -76,25 +140,36 @@ export default function ProgrammesPage() {
   const [category, setCategory] = useState("All");
   const [level, setLevel] = useState("All");
 
-  // FETCH ALL PUBLISHED COURSES FROM BACKEND
+  // =====================================
+  // FETCH PUBLISHED COURSES
+  // =====================================
+
   useEffect(() => {
     const controller = new AbortController();
 
     async function fetchCourses() {
       try {
-        setLoading(true);
-        setError("");
+        const response = await fetch(
+          `${API_BASE_URL}/courses`,
+          {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+            },
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
 
-        const response = await fetch(`${API_BASE_URL}/courses`, {
-          method: "GET",
-          headers: {
-            Accept: "application/json",
-          },
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        let result: ApiResponse;
 
-        const result: ApiResponse = await response.json();
+        try {
+          result = (await response.json()) as ApiResponse;
+        } catch {
+          throw new Error(
+            "The server returned an invalid response. Please check your backend API."
+          );
+        }
 
         if (!response.ok) {
           throw new Error(
@@ -109,24 +184,29 @@ export default function ProgrammesPage() {
         }
 
         const receivedCourses = extractCourses(result);
+        const formattedCourses = formatCourses(receivedCourses);
 
-        const validCourses = receivedCourses.filter(
-          (course) => course._id && course.title && course.slug
-        );
-
-        setCourses(validCourses);
+        if (!controller.signal.aborted) {
+          setCourses(formattedCourses);
+          setError("");
+        }
       } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
+        if (
+          err instanceof Error &&
+          err.name === "AbortError"
+        ) {
           return;
         }
 
         console.error("Programme API error:", err);
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Something went wrong while loading programmes."
-        );
+        if (!controller.signal.aborted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Something went wrong while loading programmes."
+          );
+        }
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -141,33 +221,41 @@ export default function ProgrammesPage() {
     };
   }, []);
 
+  // =====================================
   // READ CATEGORY FROM URL
+  // =====================================
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedCategory = params.get("category");
 
-    if (requestedCategory) {
-      const normalized = requestedCategory.toLowerCase();
-
-      const matchedCategory = courseCategories.find(
-        (item) => item.toLowerCase() === normalized
-      );
-
-      const categoryMap: Record<string, string> = {
-        "web development": "Development",
-        "blockchain & web3": "Web3",
-        "smart contract auditing": "Security",
-        "artificial intelligence": "AI",
-        "cloud & devops": "Cloud",
-      };
-
-      setCategory(
-        matchedCategory ?? categoryMap[normalized] ?? "All"
-      );
+    if (!requestedCategory) {
+      return;
     }
+
+    const normalized = requestedCategory.toLowerCase();
+
+    const matchedCategory = courseCategories.find(
+      (item) => item.toLowerCase() === normalized
+    );
+
+    const categoryMap: Record<string, string> = {
+      "web development": "Development",
+      "blockchain & web3": "Web3",
+      "smart contract auditing": "Security",
+      "artificial intelligence": "AI",
+      "cloud & devops": "Cloud",
+    };
+
+    setCategory(
+      matchedCategory ?? categoryMap[normalized] ?? "All"
+    );
   }, []);
 
-  // DYNAMIC CATEGORIES FROM API COURSES
+  // =====================================
+  // DYNAMIC CATEGORIES
+  // =====================================
+
   const availableCategories = useMemo(() => {
     const apiCategories = courses
       .map((course) => course.category)
@@ -182,7 +270,10 @@ export default function ProgrammesPage() {
     ];
   }, [courses]);
 
+  // =====================================
   // SEARCH AND FILTER COURSES
+  // =====================================
+
   const filteredCourses = useMemo(() => {
     const term = search.trim().toLowerCase();
 
@@ -195,10 +286,12 @@ export default function ProgrammesPage() {
         course.instructor.toLowerCase().includes(term);
 
       const matchesCategory =
-        category === "All" || course.category === category;
+        category === "All" ||
+        course.category === category;
 
       const matchesLevel =
-        level === "All" || course.level === level;
+        level === "All" ||
+        course.level === level;
 
       return (
         matchesSearch &&
@@ -208,17 +301,27 @@ export default function ProgrammesPage() {
     });
   }, [courses, search, category, level]);
 
+  // =====================================
   // CLEAR FILTERS
+  // =====================================
+
   function clearFilters() {
     setSearch("");
     setCategory("All");
     setLevel("All");
   }
 
+  // =====================================
   // RETRY API REQUEST
+  // =====================================
+
   function retryFetch() {
     window.location.reload();
   }
+
+  // =====================================
+  // PAGE UI
+  // =====================================
 
   return (
     <>
@@ -226,6 +329,7 @@ export default function ProgrammesPage() {
 
       <main>
         {/* PAGE HERO */}
+
         <section
           style={{
             background:
@@ -286,7 +390,9 @@ export default function ProgrammesPage() {
                     color: "#0A66EC",
                   }}
                 />
-                {courses.length} available programmes
+                {loading
+                  ? "Loading programmes..."
+                  : `${courses.length} available programmes`}
               </span>
 
               <span>Learn at your own pace</span>
@@ -296,9 +402,11 @@ export default function ProgrammesPage() {
         </section>
 
         {/* COURSE CATALOGUE */}
+
         <section className="section">
           <div className="container">
             {/* SEARCH AND LEVEL FILTERS */}
+
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -311,6 +419,8 @@ export default function ProgrammesPage() {
                 marginBottom: 28,
               }}
             >
+              {/* SEARCH INPUT */}
+
               <div
                 style={{
                   display: "flex",
@@ -328,7 +438,9 @@ export default function ProgrammesPage() {
 
                 <input
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) =>
+                    setSearch(event.target.value)
+                  }
                   placeholder="Search programmes, skills or topics..."
                   aria-label="Search programmes"
                   style={{
@@ -361,6 +473,8 @@ export default function ProgrammesPage() {
                 )}
               </div>
 
+              {/* LEVEL FILTER */}
+
               <div
                 style={{
                   display: "flex",
@@ -368,11 +482,16 @@ export default function ProgrammesPage() {
                   gap: 8,
                 }}
               >
-                <SlidersHorizontal size={18} color="#687586" />
+                <SlidersHorizontal
+                  size={18}
+                  color="#687586"
+                />
 
                 <select
                   value={level}
-                  onChange={(event) => setLevel(event.target.value)}
+                  onChange={(event) =>
+                    setLevel(event.target.value)
+                  }
                   aria-label="Filter by difficulty level"
                   style={{
                     minHeight: 48,
@@ -393,6 +512,7 @@ export default function ProgrammesPage() {
             </motion.div>
 
             {/* CATEGORY FILTERS */}
+
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -418,9 +538,13 @@ export default function ProgrammesPage() {
                     borderRadius: 30,
                     padding: "11px 16px",
                     background:
-                      category === item ? "#DCEBFF" : "#FEFEFE",
+                      category === item
+                        ? "#DCEBFF"
+                        : "#FEFEFE",
                     color:
-                      category === item ? "#185EC1" : "#526174",
+                      category === item
+                        ? "#185EC1"
+                        : "#526174",
                     fontSize: 12,
                     fontWeight: 700,
                     transition: "all 180ms ease",
@@ -433,6 +557,7 @@ export default function ProgrammesPage() {
             </motion.div>
 
             {/* RESULTS HEADING */}
+
             <div
               style={{
                 display: "flex",
@@ -452,7 +577,9 @@ export default function ProgrammesPage() {
                     letterSpacing: "-0.7px",
                   }}
                 >
-                  {category === "All" ? "All Programmes" : category}
+                  {category === "All"
+                    ? "All Programmes"
+                    : category}
                 </h2>
 
                 <p
@@ -462,11 +589,14 @@ export default function ProgrammesPage() {
                     fontSize: 13,
                   }}
                 >
-                  Showing {filteredCourses.length} of {courses.length} programmes
+                  Showing {filteredCourses.length} of{" "}
+                  {courses.length} programmes
                 </p>
               </div>
 
-              {(search || category !== "All" || level !== "All") && (
+              {(search ||
+                category !== "All" ||
+                level !== "All") && (
                 <button
                   type="button"
                   onClick={clearFilters}
@@ -479,6 +609,7 @@ export default function ProgrammesPage() {
             </div>
 
             {/* LOADING STATE */}
+
             {loading ? (
               <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-[#0A66EC]" />
@@ -493,6 +624,7 @@ export default function ProgrammesPage() {
               </div>
             ) : error ? (
               /* ERROR STATE */
+
               <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-12 text-center">
                 <h3 className="text-lg font-extrabold text-red-700">
                   Unable to load programmes
@@ -505,7 +637,7 @@ export default function ProgrammesPage() {
                 <button
                   type="button"
                   onClick={retryFetch}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1]"
+                  className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1]"
                 >
                   <RefreshCw size={16} />
                   Try Again
@@ -513,6 +645,7 @@ export default function ProgrammesPage() {
               </div>
             ) : filteredCourses.length > 0 ? (
               /* COURSE CARDS */
+
               <motion.div
                 key={`${category}-${level}-${search}`}
                 className="course-grid"
@@ -521,19 +654,27 @@ export default function ProgrammesPage() {
                 variants={{
                   hidden: {},
                   visible: {
-                    transition: { staggerChildren: 0.07 },
+                    transition: {
+                      staggerChildren: 0.07,
+                    },
                   },
                 }}
               >
                 {filteredCourses.map((course) => (
                   <motion.div
                     key={course._id}
+                    className="h-full min-w-0"
                     variants={{
-                      hidden: { opacity: 0, y: 18 },
+                      hidden: {
+                        opacity: 0,
+                        y: 18,
+                      },
                       visible: {
                         opacity: 1,
                         y: 0,
-                        transition: { duration: 0.35 },
+                        transition: {
+                          duration: 0.35,
+                        },
                       },
                     }}
                   >
@@ -543,6 +684,7 @@ export default function ProgrammesPage() {
               </motion.div>
             ) : (
               /* EMPTY STATE */
+
               <div
                 style={{
                   padding: "65px 20px",
@@ -555,10 +697,17 @@ export default function ProgrammesPage() {
                 <Search
                   size={35}
                   color="#0A66EC"
-                  style={{ margin: "0 auto 15px" }}
+                  style={{
+                    margin: "0 auto 15px",
+                  }}
                 />
 
-                <h3 style={{ fontSize: 21, marginBottom: 10 }}>
+                <h3
+                  style={{
+                    fontSize: 21,
+                    marginBottom: 10,
+                  }}
+                >
                   {courses.length === 0
                     ? "No programmes available yet"
                     : "No programmes found"}
@@ -576,7 +725,9 @@ export default function ProgrammesPage() {
                     : "Try another search term or select a different category."}
                 </p>
 
-                {(search || category !== "All" || level !== "All") && (
+                {(search ||
+                  category !== "All" ||
+                  level !== "All") && (
                   <button
                     type="button"
                     onClick={clearFilters}
@@ -591,12 +742,19 @@ export default function ProgrammesPage() {
         </section>
 
         {/* CALL TO ACTION */}
+
         <section className="cta-section">
           <div className="container">
             <motion.div
               className="cta-card"
-              initial={{ opacity: 0, scale: 0.97 }}
-              whileInView={{ opacity: 1, scale: 1 }}
+              initial={{
+                opacity: 0,
+                scale: 0.97,
+              }}
+              whileInView={{
+                opacity: 1,
+                scale: 1,
+              }}
               viewport={{ once: true }}
               transition={{ duration: 0.5 }}
             >
@@ -616,7 +774,10 @@ export default function ProgrammesPage() {
                 </p>
               </div>
 
-              <Link href="/contact" className="primary-btn">
+              <Link
+                href="/contact"
+                className="primary-btn"
+              >
                 Get Guidance <ArrowRight size={17} />
               </Link>
             </motion.div>

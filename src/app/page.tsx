@@ -210,25 +210,28 @@ export default function HomePage() {
         const backendCourses = extractCourses(result);
 
         const formattedCourses: Course[] = backendCourses
-          .filter(
-            (course) =>
-              course.isPublished === true &&
-              Boolean(course.slug)
-          )
-          .map((course) => ({
-            title: course.title || "Untitled Course",
-            category: course.category || "General",
-            description:
-              course.description ||
-              "Explore this learning programme and develop practical skills.",
-            image: course.image || "",
-            lessons: Array.isArray(course.lessons)
-              ? course.lessons.length
-              : 0,
-            level: course.level || "Beginner",
-            price: course.price || "Free to start",
-            slug: course.slug,
-          }));
+  .filter(
+    (course) =>
+      course.isPublished === true &&
+      Boolean(course.slug)
+  )
+  .map((course) => ({
+    title: course.title || "Untitled Course",
+    category: course.category || "General",
+    description:
+      course.description ||
+      "Explore this learning programme and develop practical skills.",
+    image: course.image || "/course-placeholder.png",
+
+    // Keep the complete lesson objects, not just the count.
+    lessons: Array.isArray(course.lessons)
+      ? course.lessons
+      : [],
+
+    level: course.level || "Beginner",
+    price: course.price || "Free to start",
+    slug: course.slug,
+  }));
 
         if (!controller.signal.aborted) {
           setCourses(formattedCourses);

@@ -672,7 +672,7 @@ function EditCourseContent() {
 // PAGE WITH SUSPENSE
 // =====================================
 
-export default function EditCoursePage() {
+export default function EditCourseForm() {
   return (
     <Suspense
       fallback={
