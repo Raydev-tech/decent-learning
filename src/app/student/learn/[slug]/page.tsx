@@ -355,10 +355,10 @@ function LearningRoomContent({ slug }: { slug: string }) {
   }
 
   return (
-    <main className="min-h-screen bg-[#F6F8FC] text-slate-900">
+    <main className="min-h-screen w-full overflow-x-hidden bg-[#F6F8FC] text-slate-900">
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-[72px] max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto flex h-[72px] w-full max-w-[1600px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Link
               href="/student/courses"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50"
@@ -375,7 +375,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <div className="hidden text-right sm:block">
               <p className="text-xs font-semibold text-slate-500">
                 Course progress
@@ -404,8 +404,8 @@ function LearningRoomContent({ slug }: { slug: string }) {
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1600px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px]">
-        <section className="min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+      <div className="mx-auto grid w-full max-w-[1600px] min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(300px,350px)]">
+        <section className="min-w-0 px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-8">
           <div className="mb-6 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
             <span className="rounded-full bg-blue-50 px-3 py-1.5 text-[#0A66EC]">
               {course.category || "General"}
@@ -488,7 +488,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
                     ? markLessonIncomplete
                     : markLessonComplete
                 }
-                className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition ${
+                className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition sm:w-auto sm:px-5 ${
                   isCurrentLessonCompleted
                     ? "border border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
                     : "bg-[#0A66EC] text-white hover:bg-[#185EC1]"
@@ -510,12 +510,12 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </div>
 
           {/* LESSON NAVIGATION */}
-          <div className="mt-5 flex items-center justify-between gap-3">
+          <div className="mt-5 flex items-stretch justify-between gap-2 sm:gap-3">
             <button
               type="button"
               onClick={goToPreviousLesson}
               disabled={currentLessonIndex === 0}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none sm:px-4 sm:text-sm"
             >
               <ArrowLeft size={16} />
               Previous
@@ -525,7 +525,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
               type="button"
               onClick={goToNextLesson}
               disabled={currentLessonIndex >= totalLessons - 1}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0A66EC] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#185EC1] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#185EC1] disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none sm:px-4 sm:text-sm"
             >
               Next lesson
               <ArrowRight size={16} />
@@ -534,7 +534,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
 
           {/* TABS */}
           <div className="mt-8 border-b border-slate-200">
-            <div className="flex gap-7 overflow-x-auto">
+            <div className="flex gap-5 overflow-x-auto overscroll-x-contain sm:gap-7">
               {(
                 [
                   ["overview", "Overview", BookOpen],
@@ -638,7 +638,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Write down important things you learn from this course..."
                   rows={10}
-                  className="mt-5 w-full resize-y rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-7 text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-4 focus:ring-blue-50"
+                  className="mt-5 min-h-48 w-full resize-y rounded-2xl border border-slate-200 bg-white p-3 text-sm leading-7 text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-4 focus:ring-blue-50 sm:p-5"
                 />
 
                 <p className="mt-2 text-xs text-slate-400">
@@ -706,11 +706,11 @@ function LearningRoomContent({ slug }: { slug: string }) {
 
         {/* LESSON SIDEBAR */}
         <aside
-          className={`fixed inset-0 top-[72px] z-30 bg-white lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:border-l lg:border-slate-200 ${
+          className={`fixed inset-x-0 bottom-0 top-[72px] z-30 h-[calc(100dvh-72px)] overflow-hidden bg-white shadow-xl lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:border-l lg:border-slate-200 lg:shadow-none ${
             sidebarOpen ? "block" : "hidden"
           }`}
         >
-          <div className="flex h-full flex-col">
+          <div className="flex h-full min-h-0 flex-col">
             <div className="border-b border-slate-200 p-5">
               <div className="flex items-center justify-between">
                 <div>
@@ -751,7 +751,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
               {lessons.length === 0 ? (
                 <div className="rounded-xl bg-slate-50 p-5 text-center">
                   <BookOpen className="mx-auto h-8 w-8 text-slate-400" />
@@ -776,7 +776,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
                         key={lessonKey}
                         type="button"
                         onClick={() => selectLesson(index)}
-                        className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
+                        className={`flex min-h-[68px] w-full touch-manipulation items-start gap-3 rounded-xl border p-3 text-left transition ${
                           isActive
                             ? "border-blue-200 bg-blue-50"
                             : "border-transparent bg-white hover:border-slate-200 hover:bg-slate-50"
