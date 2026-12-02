@@ -221,10 +221,6 @@ export default function ProgrammesPage() {
     };
   }, []);
 
-  // =====================================
-  // READ CATEGORY FROM URL
-  // =====================================
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedCategory = params.get("category");

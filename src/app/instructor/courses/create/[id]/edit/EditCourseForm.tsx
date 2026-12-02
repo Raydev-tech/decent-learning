@@ -1,7 +1,13 @@
 
 "use client";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import {
+  type ChangeEvent,
+  type FormEvent,
+  Suspense,
+  useEffect,
+  useState,
+} from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -50,7 +56,9 @@ type ApiPayload = Record<string, unknown>;
 // HELPERS
 // =====================================
 
-async function readApiResponse(response: Response): Promise<ApiPayload> {
+async function readApiResponse(
+  response: Response
+): Promise<ApiPayload> {
   try {
     const result: unknown = await response.json();
 
@@ -128,7 +136,11 @@ function EditCourseContent() {
   // =====================================
 
   useEffect(() => {
-    if (!courseId) return;
+    if (!courseId) {
+      setError("Course ID is missing.");
+      setLoading(false);
+      return;
+    }
 
     const controller = new AbortController();
 
@@ -142,12 +154,12 @@ function EditCourseContent() {
         }
 
         const response = await fetch(
-          `${API_URL}/courses/edit/${courseId}`,
+          `${API_URL}/courses/edit/${encodeURIComponent(courseId)}`,
           {
             method: "GET",
             headers: {
               Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
+              Accept: "application/json",
             },
             cache: "no-store",
             signal: controller.signal,
@@ -227,7 +239,7 @@ function EditCourseContent() {
   // =====================================
 
   const handleImageChange = (
-    event: React.ChangeEvent<HTMLInputElement>
+    event: ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
 
@@ -255,7 +267,9 @@ function EditCourseContent() {
   // UPDATE COURSE
   // =====================================
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
 
     if (!courseId) {
@@ -270,7 +284,11 @@ function EditCourseContent() {
       return;
     }
 
-    if (!title.trim() || !description.trim() || !category.trim()) {
+    if (
+      !title.trim() ||
+      !description.trim() ||
+      !category.trim()
+    ) {
       setError("Please complete all required fields.");
       return;
     }
@@ -294,7 +312,7 @@ function EditCourseContent() {
       }
 
       const response = await fetch(
-        `${API_URL}/courses/${courseId}`,
+        `${API_URL}/courses/${encodeURIComponent(courseId)}`,
         {
           method: "PUT",
           headers: {
@@ -346,15 +364,19 @@ function EditCourseContent() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[65vh] items-center justify-center px-4">
+      <div className="flex min-h-[65vh] w-full items-center justify-center px-4">
         <div className="text-center">
           <Loader2
             size={38}
             className="mx-auto animate-spin text-[#0A66EC]"
           />
 
-          <p className="mt-4 text-sm font-medium text-slate-500">
+          <p className="mt-4 text-sm font-semibold text-slate-600">
             Loading course details...
+          </p>
+
+          <p className="mt-1 text-xs text-slate-400">
+            Please wait while we prepare your course.
           </p>
         </div>
       </div>
@@ -367,8 +389,8 @@ function EditCourseContent() {
 
   if (error && !title) {
     return (
-      <div className="flex min-h-[65vh] items-center justify-center px-4">
-        <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-sm sm:p-8">
+      <div className="flex min-h-[65vh] w-full items-center justify-center px-3 py-8 sm:px-5">
+        <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-5 text-center shadow-sm sm:p-8">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500">
             <AlertCircle size={28} />
           </div>
@@ -383,9 +405,9 @@ function EditCourseContent() {
 
           <Link
             href="/instructor/courses"
-            className="mt-6 inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1] sm:w-auto"
+            className="mt-6 inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1] active:scale-[0.98] sm:w-auto"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={17} />
             Back to Courses
           </Link>
         </div>
@@ -398,273 +420,301 @@ function EditCourseContent() {
   // =====================================
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-5 overflow-x-hidden p-3 sm:space-y-6 sm:p-5 lg:p-7">
+    <main className="min-h-screen w-full min-w-0 overflow-x-clip bg-[#F8FAFC]">
+      <div className="mx-auto w-full min-w-0 max-w-7xl space-y-5 px-3 py-4 sm:space-y-6 sm:px-5 sm:py-6 lg:px-8 lg:py-8 2xl:px-10">
 
-      {/* HEADER */}
+        {/* HEADER */}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <Link
-            href="/instructor/courses"
-            className="inline-flex min-h-10 touch-manipulation items-center gap-2 text-xs font-bold text-slate-500 transition hover:text-[#0A66EC]"
-          >
-            <ArrowLeft size={16} />
-            Back to My Courses
-          </Link>
+        <header className="flex w-full min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <Link
+              href="/instructor/courses"
+              className="inline-flex min-h-11 touch-manipulation items-center gap-2 text-sm font-bold text-slate-500 transition hover:text-[#0A66EC]"
+            >
+              <ArrowLeft size={17} />
+              Back to My Courses
+            </Link>
 
-          <h1 className="mt-4 break-words text-xl font-extrabold text-slate-900 sm:text-2xl">
-            Edit Course
-          </h1>
+            <h1 className="mt-4 text-2xl font-extrabold leading-tight text-slate-900 sm:text-3xl lg:text-4xl">
+              Edit Course
+            </h1>
 
-          <p className="mt-1 text-xs leading-5 text-slate-500 sm:text-sm">
-            Update your course information, image and publishing status.
-          </p>
-        </div>
-
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0A66EC]">
-          <BookOpen size={24} />
-        </div>
-      </div>
-
-      {/* FORM */}
-
-      <form
-        onSubmit={handleSubmit}
-        className="min-w-0 space-y-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-6 lg:p-8"
-      >
-        {/* ERROR */}
-
-        {error && (
-          <div className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
-            <AlertCircle size={18} className="mt-0.5 shrink-0" />
-            <p className="break-words">{error}</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+              Update your course information, image and publishing status.
+            </p>
           </div>
-        )}
 
-        {/* SUCCESS */}
-
-        {success && (
-          <div className="flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700">
-            <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
-            <p>{success}</p>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0A66EC] sm:h-14 sm:w-14">
+            <BookOpen size={26} />
           </div>
-        )}
+        </header>
 
-        {/* COURSE TITLE */}
+        {/* FORM */}
 
-        <div>
-          <label
-            htmlFor="course-title"
-            className="mb-2 block text-xs font-bold text-slate-700"
-          >
-            Course Title *
-          </label>
+        <form
+          onSubmit={handleSubmit}
+          className="w-full min-w-0 space-y-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-6 lg:space-y-7 lg:p-8 xl:p-10"
+        >
+          {/* ERROR */}
 
-          <input
-            id="course-title"
-            type="text"
-            required
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Enter course title"
-            className="min-h-12 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
-          />
-        </div>
+          {error && (
+            <div
+              role="alert"
+              className="flex min-w-0 items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-600 sm:p-4"
+            >
+              <AlertCircle
+                size={18}
+                className="mt-0.5 shrink-0"
+              />
 
-        {/* DESCRIPTION */}
+              <p className="min-w-0 break-words">{error}</p>
+            </div>
+          )}
 
-        <div>
-          <label
-            htmlFor="course-description"
-            className="mb-2 block text-xs font-bold text-slate-700"
-          >
-            Course Description *
-          </label>
+          {/* SUCCESS */}
 
-          <textarea
-            id="course-description"
-            required
-            rows={5}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Describe what students will learn in this course..."
-            className="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
-          />
-        </div>
+          {success && (
+            <div
+              role="status"
+              className="flex min-w-0 items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-700 sm:p-4"
+            >
+              <CheckCircle2
+                size={18}
+                className="mt-0.5 shrink-0"
+              />
 
-        {/* CATEGORY AND LEVEL */}
+              <p className="min-w-0 break-words">{success}</p>
+            </div>
+          )}
 
-        <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
+          {/* COURSE TITLE */}
+
           <div className="min-w-0">
             <label
-              htmlFor="course-category"
-              className="mb-2 block text-xs font-bold text-slate-700"
+              htmlFor="course-title"
+              className="mb-2 block text-sm font-bold text-slate-700"
             >
-              Category *
+              Course Title *
             </label>
 
             <input
-              id="course-category"
+              id="course-title"
               type="text"
               required
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-              placeholder="e.g. Development"
-              className="min-h-12 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Enter course title"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
             />
           </div>
 
+          {/* DESCRIPTION */}
+
           <div className="min-w-0">
             <label
-              htmlFor="course-level"
-              className="mb-2 block text-xs font-bold text-slate-700"
+              htmlFor="course-description"
+              className="mb-2 block text-sm font-bold text-slate-700"
             >
-              Course Level
+              Course Description *
             </label>
 
-            <select
-              id="course-level"
-              value={level}
-              onChange={(event) => setLevel(event.target.value)}
-              className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
-            >
-              <option value="Beginner">Beginner</option>
-              <option value="Intermediate">Intermediate</option>
-              <option value="Advanced">Advanced</option>
-            </select>
+            <textarea
+              id="course-description"
+              required
+              rows={5}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Describe what students will learn in this course..."
+              className="min-h-36 w-full min-w-0 resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100 sm:min-h-40"
+            />
           </div>
-        </div>
 
-        {/* DURATION */}
+          {/* CATEGORY AND LEVEL */}
 
-        <div>
-          <label
-            htmlFor="course-duration"
-            className="mb-2 block text-xs font-bold text-slate-700"
-          >
-            Course Duration
-          </label>
-
-          <input
-            id="course-duration"
-            type="text"
-            value={duration}
-            onChange={(event) => setDuration(event.target.value)}
-            placeholder="e.g. 4 weeks"
-            className="min-h-12 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
-          />
-        </div>
-
-        {/* COURSE IMAGE */}
-
-        <div>
-          <label className="mb-2 block text-xs font-bold text-slate-700">
-            Course Image
-          </label>
-
-          <div className="grid min-w-0 gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
-            <div className="flex min-h-36 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:min-h-32">
-              {imagePreview || existingImage ? (
-                <img
-                  src={imagePreview || existingImage}
-                  alt="Course preview"
-                  className="h-40 w-full object-cover sm:h-32"
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-2 text-slate-400">
-                  <ImagePlus size={30} />
-                  <span className="text-xs">No image selected</span>
-                </div>
-              )}
-            </div>
-
-            <div className="flex min-w-0 flex-col justify-center">
+          <div className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2 lg:gap-6">
+            <div className="min-w-0">
               <label
-                htmlFor="course-image"
-                className="inline-flex min-h-12 w-full touch-manipulation cursor-pointer items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-bold text-[#0A66EC] transition hover:bg-blue-100 sm:w-fit"
+                htmlFor="course-category"
+                className="mb-2 block text-sm font-bold text-slate-700"
               >
-                <ImagePlus size={17} />
-                Choose New Image
+                Category *
               </label>
 
               <input
-                id="course-image"
-                type="file"
-                accept="image/*"
-                onChange={handleImageChange}
-                className="sr-only"
+                id="course-category"
+                type="text"
+                required
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                placeholder="e.g. Development"
+                className="min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
               />
+            </div>
 
-              <p className="mt-3 text-[11px] leading-5 text-slate-400">
-                Choose an image in JPG, PNG or WebP format. Maximum file size: 5MB.
-                Leave this empty to keep your current image.
-              </p>
+            <div className="min-w-0">
+              <label
+                htmlFor="course-level"
+                className="mb-2 block text-sm font-bold text-slate-700"
+              >
+                Course Level
+              </label>
 
-              {selectedImage && (
-                <p className="mt-2 break-all text-xs font-medium text-emerald-600">
-                  Selected: {selectedImage.name}
-                </p>
-              )}
+              <select
+                id="course-level"
+                value={level}
+                onChange={(event) => setLevel(event.target.value)}
+                className="min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
+              >
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+              </select>
             </div>
           </div>
-        </div>
 
-        {/* PUBLISHING STATUS */}
+          {/* DURATION */}
 
-        <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-          <label className="flex min-w-0 cursor-pointer items-start gap-3">
+          <div className="min-w-0">
+            <label
+              htmlFor="course-duration"
+              className="mb-2 block text-sm font-bold text-slate-700"
+            >
+              Course Duration
+            </label>
+
             <input
-              type="checkbox"
-              checked={isPublished}
-              onChange={(event) =>
-                setIsPublished(event.target.checked)
-              }
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#0A66EC]"
+              id="course-duration"
+              type="text"
+              value={duration}
+              onChange={(event) => setDuration(event.target.value)}
+              placeholder="e.g. 4 weeks"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-2 focus:ring-blue-100"
             />
+          </div>
 
-            <span className="min-w-0">
-              <span className="block text-xs font-bold text-slate-800">
-                Publish this course
+          {/* COURSE IMAGE */}
+
+          <div className="min-w-0">
+            <label className="mb-2 block text-sm font-bold text-slate-700">
+              Course Image
+            </label>
+
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(160px,220px)_minmax(0,1fr)] sm:items-center lg:gap-6">
+              {/* IMAGE PREVIEW */}
+
+              <div className="flex min-h-40 w-full min-w-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:min-h-36">
+                {imagePreview || existingImage ? (
+                  <img
+                    src={imagePreview || existingImage}
+                    alt="Course preview"
+                    className="h-44 w-full object-cover sm:h-36"
+                  />
+                ) : (
+                  <div className="flex min-h-40 flex-col items-center justify-center gap-2 text-slate-400">
+                    <ImagePlus size={32} />
+
+                    <span className="text-xs">
+                      No image selected
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* IMAGE UPLOAD */}
+
+              <div className="flex min-w-0 flex-col justify-center">
+                <label
+                  htmlFor="course-image"
+                  className="inline-flex min-h-12 w-full touch-manipulation cursor-pointer items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-bold text-[#0A66EC] transition hover:bg-blue-100 active:scale-[0.98] sm:w-fit"
+                >
+                  <ImagePlus size={18} />
+                  Choose New Image
+                </label>
+
+                <input
+                  id="course-image"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="sr-only"
+                />
+
+                <p className="mt-3 text-xs leading-5 text-slate-400">
+                  Choose an image in JPG, PNG or WebP format.
+                  Maximum file size: 5MB. Leave this empty to
+                  keep your current image.
+                </p>
+
+                {selectedImage && (
+                  <p className="mt-2 break-all text-xs font-semibold text-emerald-600">
+                    Selected: {selectedImage.name}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* PUBLISHING STATUS */}
+
+          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 sm:p-5">
+            <label className="flex min-w-0 cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={isPublished}
+                onChange={(event) =>
+                  setIsPublished(event.target.checked)
+                }
+                className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#0A66EC]"
+              />
+
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-slate-800">
+                  Publish this course
+                </span>
+
+                <span className="mt-1 block text-xs leading-5 text-slate-500 sm:text-sm">
+                  When enabled, students can see this course if
+                  your backend makes published courses publicly
+                  available.
+                </span>
               </span>
+            </label>
+          </div>
 
-              <span className="mt-1 block text-[11px] leading-5 text-slate-500">
-                When enabled, students can see this course if your backend
-                makes published courses publicly available.
-              </span>
-            </span>
-          </label>
-        </div>
+          {/* FORM ACTIONS */}
 
-        {/* FORM ACTIONS */}
+          <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
+            <Link
+              href="/instructor/courses"
+              className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl border border-slate-200 px-6 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 active:scale-[0.98] sm:w-auto sm:min-w-32"
+            >
+              Cancel
+            </Link>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
-          <Link
-            href="/instructor/courses"
-            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl border border-slate-200 px-6 py-3 text-xs font-bold text-slate-600 transition hover:bg-slate-50 sm:w-auto"
-          >
-            Cancel
-          </Link>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-6 py-3 text-xs font-bold text-white transition hover:bg-[#185EC1] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-          >
-            {saving ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                Saving Changes...
-              </>
-            ) : (
-              <>
-                <Save size={16} />
-                Save Changes
-              </>
-            )}
-          </button>
-        </div>
-      </form>
-    </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#185EC1] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66EC] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-44"
+            >
+              {saving ? (
+                <>
+                  <Loader2
+                    size={17}
+                    className="animate-spin"
+                  />
+                  Saving Changes...
+                </>
+              ) : (
+                <>
+                  <Save size={17} />
+                  Save Changes
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
   );
 }
 
@@ -676,11 +726,17 @@ export default function EditCourseForm() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <Loader2
-            size={36}
-            className="animate-spin text-[#0A66EC]"
-          />
+        <div className="flex min-h-[60vh] w-full items-center justify-center px-4">
+          <div className="text-center">
+            <Loader2
+              size={36}
+              className="mx-auto animate-spin text-[#0A66EC]"
+            />
+
+            <p className="mt-4 text-sm font-semibold text-slate-500">
+              Preparing your edit course page...
+            </p>
+          </div>
         </div>
       }
     >
