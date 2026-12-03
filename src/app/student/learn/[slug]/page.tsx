@@ -724,8 +724,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </div>
 
           {/* LESSON NAVIGATION */}
-
-          <div className="mt-5 flex items-stretch justify-between gap-2 sm:gap-3">
+          <div className="mt-5 flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={goToPreviousLesson}
@@ -739,10 +738,8 @@ function LearningRoomContent({ slug }: { slug: string }) {
             <button
               type="button"
               onClick={goToNextLesson}
-              disabled={
-                currentLessonIndex >= totalLessons - 1
-              }
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#185EC1] disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none sm:px-4 sm:text-sm"
+              disabled={currentLessonIndex >= totalLessons - 1}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0A66EC] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#185EC1] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next lesson
               <ArrowRight size={16} />
