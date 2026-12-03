@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -21,10 +20,18 @@ export type Course = {
   slug: string;
 };
 
-export default function CourseCard({ course }: { course: Course }) {
+export default function CourseCard({
+  course,
+}: {
+  course: Course;
+}) {
   const lessonCount = Array.isArray(course.lessons)
     ? course.lessons.length
     : 0;
+
+  const courseHref = course.slug
+    ? `/programmes/${encodeURIComponent(course.slug)}`
+    : "/programmes";
 
   return (
     <motion.article
@@ -39,7 +46,7 @@ export default function CourseCard({ course }: { course: Course }) {
       }}
     >
       <Link
-        href={`/programmes/${course.slug}`}
+        href={courseHref}
         style={{
           height: "100%",
           display: "flex",
@@ -61,7 +68,7 @@ export default function CourseCard({ course }: { course: Course }) {
         >
           <img
             src={course.image || "/course-placeholder.png"}
-            alt={course.title}
+            alt={course.title || "Course image"}
             loading="lazy"
             style={{
               width: "100%",
@@ -114,7 +121,8 @@ export default function CourseCard({ course }: { course: Course }) {
               WebkitBoxOrient: "vertical",
             }}
           >
-            {course.description || "Explore this course and start learning."}
+            {course.description ||
+              "Explore this course and start learning."}
           </p>
 
           {/* Course Information */}
@@ -129,10 +137,14 @@ export default function CourseCard({ course }: { course: Course }) {
             }}
           >
             <BookOpen size={15} />
+
             <span>
-              {lessonCount} {lessonCount === 1 ? "lesson" : "lessons"}
+              {lessonCount}{" "}
+              {lessonCount === 1 ? "lesson" : "lessons"}
             </span>
+
             <span>·</span>
+
             <span>{course.level || "Beginner"}</span>
           </div>
 

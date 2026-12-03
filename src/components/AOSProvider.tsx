@@ -13,11 +13,11 @@ export default function AOSProvider() {
       easing: "ease-out-cubic",
       offset: 70,
       delay: 0,
+      disableMutationObserver: false,
     });
 
-    return () => {
-      AOS.refresh();
-    };
+    AOS.refresh();
+
   }, []);
 
   return null;

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
+
 import AOSProvider from "../components/AOSProvider";
 import { Toaster } from "react-hot-toast";
-
 
 export const metadata: Metadata = {
   title: "Decent Learning | Access • Learn • Own",
@@ -19,7 +19,9 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <AOSProvider />
+
         {children}
+
         <Toaster
           position="top-right"
           reverseOrder={false}

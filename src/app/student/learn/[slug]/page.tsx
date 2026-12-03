@@ -41,7 +41,18 @@ type Course = {
   lessons: Lesson[];
 };
 
+type CourseResponse = {
+  success?: boolean;
+  message?: string;
+  data?: Course;
+};
+
 type Tab = "overview" | "notes" | "resources";
+
+// ======================================
+// API CONFIGURATION
+// Works locally and on hosted frontend
+// ======================================
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ||
@@ -51,6 +62,10 @@ const API_URL = (
 const API_BASE_URL = API_URL.endsWith("/api")
   ? API_URL
   : `${API_URL}/api`;
+
+// ======================================
+// LOCAL STORAGE KEYS
+// ======================================
 
 function getProgressKey(courseId: string) {
   return `decent-learning-progress-${courseId}`;
@@ -64,6 +79,10 @@ function getLessonKey(lesson: Lesson, index: number) {
   return lesson._id || `lesson-${index}`;
 }
 
+// ======================================
+// VIDEO HELPERS
+// ======================================
+
 function getVideoEmbedUrl(url: string) {
   if (!url) return "";
 
@@ -71,7 +90,12 @@ function getVideoEmbedUrl(url: string) {
     const parsedUrl = new URL(url);
     const hostname = parsedUrl.hostname.replace(/^www\./, "");
 
-    if (hostname === "youtube.com" || hostname === "m.youtube.com") {
+    // YouTube
+    if (
+      hostname === "youtube.com" ||
+      hostname === "m.youtube.com" ||
+      hostname === "youtube-nocookie.com"
+    ) {
       const videoId = parsedUrl.searchParams.get("v");
 
       if (videoId) {
@@ -81,22 +105,40 @@ function getVideoEmbedUrl(url: string) {
       if (parsedUrl.pathname.startsWith("/embed/")) {
         return url;
       }
+
+      if (parsedUrl.pathname.startsWith("/shorts/")) {
+        const shortsId = parsedUrl.pathname.split("/")[2];
+
+        if (shortsId) {
+          return `https://www.youtube.com/embed/${shortsId}`;
+        }
+      }
     }
 
+    // Short YouTube URLs
     if (hostname === "youtu.be") {
-      const videoId = parsedUrl.pathname.slice(1);
+      const videoId = parsedUrl.pathname
+        .split("/")
+        .filter(Boolean)[0];
 
       if (videoId) {
         return `https://www.youtube.com/embed/${videoId}`;
       }
     }
 
+    // Vimeo
     if (hostname === "vimeo.com") {
-      const videoId = parsedUrl.pathname.split("/").filter(Boolean)[0];
+      const videoId = parsedUrl.pathname
+        .split("/")
+        .filter(Boolean)[0];
 
       if (videoId) {
         return `https://player.vimeo.com/video/${videoId}`;
       }
+    }
+
+    if (hostname === "player.vimeo.com") {
+      return url;
     }
 
     return url;
@@ -106,8 +148,48 @@ function getVideoEmbedUrl(url: string) {
 }
 
 function isDirectVideo(url: string) {
-  return /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url);
+  try {
+    const parsedUrl = new URL(url);
+
+    return /\.(mp4|webm|ogg|mov|m4v)$/i.test(
+      parsedUrl.pathname
+    );
+  } catch {
+    return /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url);
+  }
 }
+
+// ======================================
+// COURSE DATA VALIDATION
+// ======================================
+
+function normalizeCourse(data: Course): Course {
+  return {
+    ...data,
+    _id: data._id,
+    title: data.title || "Untitled Course",
+    slug: data.slug || "",
+    category: data.category || "General",
+    description: data.description || "",
+    instructor: data.instructor || "Decent Learning",
+    duration: data.duration || "Self-paced",
+    image: data.image || "",
+    lessons: Array.isArray(data.lessons)
+      ? data.lessons.filter(
+          (lesson): lesson is Lesson =>
+            Boolean(
+              lesson &&
+                typeof lesson === "object" &&
+                typeof lesson.title === "string"
+            )
+        )
+      : [],
+  };
+}
+
+// ======================================
+// LEARNING ROOM CONTENT
+// ======================================
 
 function LearningRoomContent({ slug }: { slug: string }) {
   const [course, setCourse] = useState<Course | null>(null);
@@ -121,35 +203,78 @@ function LearningRoomContent({ slug }: { slug: string }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [progressLoaded, setProgressLoaded] = useState(false);
 
-  // Fetch course and initialize saved progress together.
+  // ======================================
+  // FETCH COURSE
+  // ======================================
+
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
 
     async function fetchCourse() {
       try {
+        if (!slug) {
+          throw new Error("A course slug was not provided.");
+        }
+
         const response = await fetch(
           `${API_BASE_URL}/courses/${encodeURIComponent(slug)}`,
           {
             method: "GET",
-            headers: { Accept: "application/json" },
+            headers: {
+              Accept: "application/json",
+            },
             cache: "no-store",
+            signal: controller.signal,
           }
         );
 
-        const result = await response.json();
+        // Read the response safely.
+        const contentType =
+          response.headers.get("content-type") || "";
 
-        if (!response.ok || !result.success || !result.data) {
-          throw new Error(result.message || "Unable to load this course.");
+        if (!contentType.includes("application/json")) {
+          throw new Error(
+            "The backend did not return JSON. Check your API URL and backend deployment."
+          );
         }
 
-        const receivedCourse: Course = {
-          ...result.data,
-          lessons: Array.isArray(result.data.lessons)
-            ? result.data.lessons
-            : [],
-        };
+        const result: CourseResponse = await response.json();
 
-        if (cancelled) return;
+        if (!response.ok) {
+          throw new Error(
+            result.message ||
+              `Unable to load this course. Server returned ${response.status}.`
+          );
+        }
+
+        if (!result.success || !result.data) {
+          throw new Error(
+            result.message || "Course not found."
+          );
+        }
+
+        const receivedCourse = normalizeCourse(result.data);
+
+        if (!receivedCourse._id) {
+          throw new Error(
+            "The backend returned invalid course information."
+          );
+        }
+
+        if (
+          receivedCourse.slug &&
+          receivedCourse.slug !== slug
+        ) {
+          throw new Error(
+            "The requested course could not be found."
+          );
+        }
+
+        if (controller.signal.aborted) return;
+
+        // ======================================
+        // LOAD SAVED PROGRESS AND NOTES
+        // ======================================
 
         let savedCompletedLessons: string[] = [];
         let savedNotes = "";
@@ -169,33 +294,37 @@ function LearningRoomContent({ slug }: { slug: string }) {
 
           if (Array.isArray(parsedProgress)) {
             savedCompletedLessons = parsedProgress.filter(
-              (item): item is string => typeof item === "string"
+              (item): item is string =>
+                typeof item === "string"
             );
           }
 
           savedNotes = savedNotesValue || "";
         } catch (storageError) {
-          console.error("Could not load saved progress:", storageError);
+          console.error(
+            "Could not load saved progress:",
+            storageError
+          );
         }
 
+        // Only keep progress for lessons that still exist.
         const validLessonKeys = receivedCourse.lessons.map(
           (lesson, index) => getLessonKey(lesson, index)
         );
 
-        savedCompletedLessons = savedCompletedLessons.filter((id) =>
-          validLessonKeys.includes(id)
+        savedCompletedLessons = savedCompletedLessons.filter(
+          (id) => validLessonKeys.includes(id)
         );
 
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
 
         setCourse(receivedCourse);
         setCompletedLessons(savedCompletedLessons);
         setNotes(savedNotes);
         setCurrentLessonIndex(0);
         setProgressLoaded(true);
-        setLoading(false);
       } catch (fetchError) {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
 
         console.error("Course loading error:", fetchError);
 
@@ -204,19 +333,24 @@ function LearningRoomContent({ slug }: { slug: string }) {
             ? fetchError.message
             : "Something went wrong while loading this course."
         );
-
-        setLoading(false);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
 
-    fetchCourse();
+    void fetchCourse();
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [slug]);
 
-  // Save completed lessons.
+  // ======================================
+  // SAVE COMPLETED LESSONS
+  // ======================================
+
   useEffect(() => {
     if (!course || !progressLoaded) return;
 
@@ -226,29 +360,50 @@ function LearningRoomContent({ slug }: { slug: string }) {
         JSON.stringify(completedLessons)
       );
     } catch (storageError) {
-      console.error("Could not save course progress:", storageError);
+      console.error(
+        "Could not save course progress:",
+        storageError
+      );
     }
   }, [course, completedLessons, progressLoaded]);
 
-  // Save notes.
+  // ======================================
+  // SAVE NOTES
+  // ======================================
+
   useEffect(() => {
     if (!course || !progressLoaded) return;
 
     try {
-      localStorage.setItem(getNotesKey(course._id), notes);
+      localStorage.setItem(
+        getNotesKey(course._id),
+        notes
+      );
     } catch (storageError) {
-      console.error("Could not save course notes:", storageError);
+      console.error(
+        "Could not save course notes:",
+        storageError
+      );
     }
   }, [course, notes, progressLoaded]);
 
+  // ======================================
+  // COURSE INFORMATION
+  // ======================================
+
   const lessons = course?.lessons ?? [];
+
   const currentLesson = lessons[currentLessonIndex];
+
   const totalLessons = lessons.length;
+
   const completedCount = completedLessons.length;
 
   const progress =
     totalLessons > 0
-      ? Math.round((completedCount / totalLessons) * 100)
+      ? Math.round(
+          (completedCount / totalLessons) * 100
+        )
       : 0;
 
   const isCurrentLessonCompleted = currentLesson
@@ -257,14 +412,27 @@ function LearningRoomContent({ slug }: { slug: string }) {
       )
     : false;
 
-  const remainingLessons = Math.max(totalLessons - completedCount, 0);
-  const courseCompleted = totalLessons > 0 && completedCount === totalLessons;
+  const remainingLessons = Math.max(
+    totalLessons - completedCount,
+    0
+  );
+
+  const courseCompleted =
+    totalLessons > 0 &&
+    completedCount === totalLessons;
+
   const lessonNumber = currentLessonIndex + 1;
 
   const courseDescription = useMemo(
-    () => course?.description?.trim() || "No course description available yet.",
+    () =>
+      course?.description?.trim() ||
+      "No course description available yet.",
     [course?.description]
   );
+
+  // ======================================
+  // LESSON FUNCTIONS
+  // ======================================
 
   function selectLesson(index: number) {
     if (index < 0 || index >= lessons.length) return;
@@ -276,22 +444,33 @@ function LearningRoomContent({ slug }: { slug: string }) {
   function markLessonComplete() {
     if (!currentLesson) return;
 
-    const lessonKey = getLessonKey(currentLesson, currentLessonIndex);
+    const lessonKey = getLessonKey(
+      currentLesson,
+      currentLessonIndex
+    );
 
     setCompletedLessons((previous) => {
-      if (previous.includes(lessonKey)) return previous;
+      if (previous.includes(lessonKey)) {
+        return previous;
+      }
+
       return [...previous, lessonKey];
     });
 
     if (currentLessonIndex < lessons.length - 1) {
-      setCurrentLessonIndex((previous) => previous + 1);
+      setCurrentLessonIndex(
+        (previous) => previous + 1
+      );
     }
   }
 
   function markLessonIncomplete() {
     if (!currentLesson) return;
 
-    const lessonKey = getLessonKey(currentLesson, currentLessonIndex);
+    const lessonKey = getLessonKey(
+      currentLesson,
+      currentLessonIndex
+    );
 
     setCompletedLessons((previous) =>
       previous.filter((id) => id !== lessonKey)
@@ -300,24 +479,34 @@ function LearningRoomContent({ slug }: { slug: string }) {
 
   function goToNextLesson() {
     if (currentLessonIndex < lessons.length - 1) {
-      setCurrentLessonIndex((previous) => previous + 1);
+      setCurrentLessonIndex(
+        (previous) => previous + 1
+      );
     }
   }
 
   function goToPreviousLesson() {
     if (currentLessonIndex > 0) {
-      setCurrentLessonIndex((previous) => previous - 1);
+      setCurrentLessonIndex(
+        (previous) => previous - 1
+      );
     }
   }
+
+  // ======================================
+  // LOADING STATE
+  // ======================================
 
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
         <div className="text-center">
           <Loader2 className="mx-auto h-10 w-10 animate-spin text-[#0A66EC]" />
+
           <p className="mt-4 font-semibold text-slate-700">
             Loading your learning room...
           </p>
+
           <p className="mt-1 text-sm text-slate-500">
             Please wait while we load your course.
           </p>
@@ -325,6 +514,10 @@ function LearningRoomContent({ slug }: { slug: string }) {
       </main>
     );
   }
+
+  // ======================================
+  // ERROR STATE
+  // ======================================
 
   if (error || !course) {
     return (
@@ -339,7 +532,8 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </h1>
 
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            {error || "We could not find the course you requested."}
+            {error ||
+              "We could not find the course you requested."}
           </p>
 
           <Link
@@ -353,6 +547,10 @@ function LearningRoomContent({ slug }: { slug: string }) {
       </main>
     );
   }
+
+  // ======================================
+  // MAIN LEARNING ROOM
+  // ======================================
 
   return (
     <main className="min-h-screen w-full overflow-x-hidden bg-[#F6F8FC] text-slate-900">
@@ -371,7 +569,10 @@ function LearningRoomContent({ slug }: { slug: string }) {
               <p className="truncate text-sm font-extrabold text-slate-900 sm:text-base">
                 {course.title}
               </p>
-              <p className="text-xs text-slate-500">Your learning room</p>
+
+              <p className="text-xs text-slate-500">
+                Your learning room
+              </p>
             </div>
           </div>
 
@@ -380,6 +581,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
               <p className="text-xs font-semibold text-slate-500">
                 Course progress
               </p>
+
               <p className="text-sm font-extrabold text-[#0A66EC]">
                 {progress}%
               </p>
@@ -394,11 +596,17 @@ function LearningRoomContent({ slug }: { slug: string }) {
 
             <button
               type="button"
-              onClick={() => setSidebarOpen((previous) => !previous)}
+              onClick={() =>
+                setSidebarOpen((previous) => !previous)
+              }
               className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 lg:hidden"
               aria-label="Toggle lesson list"
             >
-              {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
+              {sidebarOpen ? (
+                <X size={20} />
+              ) : (
+                <Menu size={20} />
+              )}
             </button>
           </div>
         </div>
@@ -423,6 +631,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </div>
 
           {/* VIDEO PLAYER */}
+
           <div className="overflow-hidden rounded-2xl bg-slate-950 shadow-sm">
             <div className="relative aspect-video w-full">
               {currentLesson?.videoUrl ? (
@@ -432,6 +641,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
                     src={currentLesson.videoUrl}
                     controls
                     controlsList="nodownload"
+                    playsInline
                     className="h-full w-full bg-black object-contain"
                   >
                     Your browser does not support video playback.
@@ -439,7 +649,9 @@ function LearningRoomContent({ slug }: { slug: string }) {
                 ) : (
                   <iframe
                     key={currentLesson.videoUrl}
-                    src={getVideoEmbedUrl(currentLesson.videoUrl)}
+                    src={getVideoEmbedUrl(
+                      currentLesson.videoUrl
+                    )}
                     title={currentLesson.title}
                     className="h-full w-full"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -453,7 +665,8 @@ function LearningRoomContent({ slug }: { slug: string }) {
                   </div>
 
                   <h2 className="mt-5 text-lg font-bold">
-                    {currentLesson?.title || "No lesson selected"}
+                    {currentLesson?.title ||
+                      "No lesson selected"}
                   </h2>
 
                   <p className="mt-2 max-w-sm text-sm text-slate-400">
@@ -465,6 +678,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </div>
 
           {/* LESSON TITLE */}
+
           <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-wider text-[#0A66EC]">
@@ -510,6 +724,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </div>
 
           {/* LESSON NAVIGATION */}
+
           <div className="mt-5 flex items-stretch justify-between gap-2 sm:gap-3">
             <button
               type="button"
@@ -524,7 +739,9 @@ function LearningRoomContent({ slug }: { slug: string }) {
             <button
               type="button"
               onClick={goToNextLesson}
-              disabled={currentLessonIndex >= totalLessons - 1}
+              disabled={
+                currentLessonIndex >= totalLessons - 1
+              }
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#185EC1] disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none sm:px-4 sm:text-sm"
             >
               Next lesson
@@ -533,6 +750,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </div>
 
           {/* TABS */}
+
           <div className="mt-8 border-b border-slate-200">
             <div className="flex gap-5 overflow-x-auto overscroll-x-contain sm:gap-7">
               {(
@@ -560,6 +778,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </div>
 
           {/* TAB CONTENT */}
+
           <div className="py-6">
             {activeTab === "overview" && (
               <div>
@@ -635,7 +854,9 @@ function LearningRoomContent({ slug }: { slug: string }) {
 
                 <textarea
                   value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
+                  onChange={(event) =>
+                    setNotes(event.target.value)
+                  }
                   placeholder="Write down important things you learn from this course..."
                   rows={10}
                   className="mt-5 min-h-48 w-full resize-y rounded-2xl border border-slate-200 bg-white p-3 text-sm leading-7 text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#0A66EC] focus:ring-4 focus:ring-blue-50 sm:p-5"
@@ -674,6 +895,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
           </div>
 
           {/* COURSE COMPLETION */}
+
           {courseCompleted && (
             <div className="mt-5 rounded-2xl border border-green-200 bg-green-50 p-6">
               <div className="flex items-start gap-4">
@@ -705,6 +927,7 @@ function LearningRoomContent({ slug }: { slug: string }) {
         </section>
 
         {/* LESSON SIDEBAR */}
+
         <aside
           className={`fixed inset-x-0 bottom-0 top-[72px] z-30 h-[calc(100dvh-72px)] overflow-hidden bg-white shadow-xl lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:border-l lg:border-slate-200 lg:shadow-none ${
             sidebarOpen ? "block" : "hidden"
@@ -767,9 +990,16 @@ function LearningRoomContent({ slug }: { slug: string }) {
               ) : (
                 <div className="space-y-2">
                   {lessons.map((lesson, index) => {
-                    const lessonKey = getLessonKey(lesson, index);
-                    const isCompleted = completedLessons.includes(lessonKey);
-                    const isActive = currentLessonIndex === index;
+                    const lessonKey = getLessonKey(
+                      lesson,
+                      index
+                    );
+
+                    const isCompleted =
+                      completedLessons.includes(lessonKey);
+
+                    const isActive =
+                      currentLessonIndex === index;
 
                     return (
                       <button
@@ -844,12 +1074,26 @@ function LearningRoomContent({ slug }: { slug: string }) {
   );
 }
 
+// ======================================
+// ROUTE PARAMETER
+// ======================================
+
 function LearningRoomPageContent() {
   const params = useParams<{ slug: string }>();
+
   const slug = params.slug;
 
-  return <LearningRoomContent key={slug} slug={slug} />;
+  return (
+    <LearningRoomContent
+      key={slug}
+      slug={slug}
+    />
+  );
 }
+
+// ======================================
+// PAGE EXPORT
+// ======================================
 
 export default function LearningRoomPage() {
   return (
@@ -858,6 +1102,7 @@ export default function LearningRoomPage() {
         <main className="flex min-h-screen items-center justify-center bg-slate-50">
           <div className="text-center">
             <Loader2 className="mx-auto h-10 w-10 animate-spin text-[#0A66EC]" />
+
             <p className="mt-4 text-sm font-semibold text-slate-600">
               Preparing your learning room...
             </p>

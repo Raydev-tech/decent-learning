@@ -18,9 +18,14 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-const API_URL =
+const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ||
-  "https://database-dlearning.onrender.com";
+  "https://database-dlearning.onrender.com"
+).replace(/\/+$/, "");
+
+const API_BASE_URL = API_URL.endsWith("/api")
+  ? API_URL
+  : `${API_URL}/api`;
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -72,10 +77,11 @@ function NavbarFallback() {
             />
           </span>
 
-          <div className="">
+          <div>
             <h1 className="text-xl font-extrabold tracking-tight text-[#185EC1]">
               Decent Learning
             </h1>
+
             <p className="text-xs font-medium text-slate-500">
               Learn. Build. Grow.
             </p>
@@ -96,24 +102,28 @@ function NavbarContent() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<Student | null>(null);
-  const [profileMenuOpen, setProfileMenuOpen] =
-    useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [loadingUser, setLoadingUser] = useState(true);
+
+  /* =====================================================
+     CLOSE MENUS
+  ===================================================== */
 
   function closeMenu() {
     setMenuOpen(false);
     setProfileMenuOpen(false);
   }
 
+  /* =====================================================
+     ACTIVE NAVIGATION LINK
+  ===================================================== */
+
   function isLinkActive(href: string) {
     if (href === "/") {
       return pathname === "/";
     }
 
-    return (
-      pathname === href ||
-      pathname.startsWith(`${href}/`)
-    );
+    return pathname === href || pathname.startsWith(`${href}/`);
   }
 
   /* =====================================================
@@ -121,13 +131,13 @@ function NavbarContent() {
   ===================================================== */
 
   useEffect(() => {
-    let mounted = true;
+    let isMounted = true;
 
     async function fetchUser() {
       const token = localStorage.getItem("token");
 
       if (!token) {
-        if (mounted) {
+        if (isMounted) {
           setUser(null);
           setLoadingUser(false);
         }
@@ -137,7 +147,7 @@ function NavbarContent() {
 
       try {
         const response = await fetch(
-          `${API_URL}/api/auth/profile`,
+          `${API_BASE_URL}/auth/profile`,
           {
             method: "GET",
             headers: {
@@ -149,7 +159,7 @@ function NavbarContent() {
 
         const data = await response.json();
 
-        if (!mounted) return;
+        if (!isMounted) return;
 
         if (response.ok && data.user) {
           setUser(data.user);
@@ -157,38 +167,34 @@ function NavbarContent() {
           setUser(null);
         }
       } catch (error) {
-        console.error(
-          "Failed to fetch student profile:",
-          error
-        );
+        console.error("Failed to fetch student profile:", error);
 
-        if (mounted) {
+        if (isMounted) {
           setUser(null);
         }
       } finally {
-        if (mounted) {
+        if (isMounted) {
           setLoadingUser(false);
         }
       }
     }
 
-    fetchUser();
+    void fetchUser();
 
-    // Update Navbar after login or registration.
+    /* Listen for login and registration events */
+
     function handleAuthChanged() {
       setLoadingUser(true);
-      fetchUser();
+      void fetchUser();
     }
 
-    window.addEventListener(
-      "auth-changed",
-      handleAuthChanged
-    );
+    window.addEventListener("auth-changed", handleAuthChanged);
 
-    // Refresh profile when returning to the browser tab.
+    /* Refresh profile when returning to the browser tab */
+
     function handleVisibilityChange() {
       if (document.visibilityState === "visible") {
-        fetchUser();
+        void fetchUser();
       }
     }
 
@@ -198,7 +204,7 @@ function NavbarContent() {
     );
 
     return () => {
-      mounted = false;
+      isMounted = false;
 
       window.removeEventListener(
         "auth-changed",
@@ -221,8 +227,8 @@ function NavbarContent() {
 
     try {
       if (token) {
-        await fetch(`${API_URL}/api/auth/logout`, {
-          method: "GET",
+        await fetch(`${API_BASE_URL}/auth/logout`, {
+          method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -232,14 +238,13 @@ function NavbarContent() {
       console.error("Logout error:", error);
     } finally {
       localStorage.removeItem("token");
+      localStorage.removeItem("user");
 
       setUser(null);
       setProfileMenuOpen(false);
       setMenuOpen(false);
 
-      window.dispatchEvent(
-        new Event("auth-changed")
-      );
+      window.dispatchEvent(new Event("auth-changed"));
 
       router.push("/login");
       router.refresh();
@@ -251,15 +256,17 @@ function NavbarContent() {
   ===================================================== */
 
   function getProfileImage() {
-    return (
-      user?.profilePicture ||
-      "/dlogo.jpeg"
-    );
+    return user?.profilePicture || "/dlogo.jpeg";
   }
+
+  /* =====================================================
+     NAVBAR UI
+  ===================================================== */
 
   return (
     <header className="dl-navbar">
       <div className="dl-navbar-container">
+
         {/* BRAND */}
 
         <Link
@@ -276,10 +283,11 @@ function NavbarContent() {
             />
           </span>
 
-          <div className="">
+          <div>
             <h1 className="text-xl font-extrabold tracking-tight text-[#185EC1]">
               Decent Learning
             </h1>
+
             <p className="text-xs font-medium text-slate-500">
               Learn. Build. Grow.
             </p>
@@ -288,10 +296,7 @@ function NavbarContent() {
 
         {/* DESKTOP NAVIGATION */}
 
-        <nav
-          className="dl-desktop-nav"
-          aria-label="Main navigation"
-        >
+        <nav className="dl-desktop-nav" aria-label="Main navigation">
           {navLinks.map((link) => {
             const isActive = isLinkActive(link.href);
 
@@ -302,9 +307,7 @@ function NavbarContent() {
                 className={`dl-nav-link ${
                   isActive ? "is-active" : ""
                 }`}
-                aria-current={
-                  isActive ? "page" : undefined
-                }
+                aria-current={isActive ? "page" : undefined}
               >
                 {link.label}
 
@@ -339,9 +342,7 @@ function NavbarContent() {
               <button
                 type="button"
                 onClick={() =>
-                  setProfileMenuOpen(
-                    (current) => !current
-                  )
+                  setProfileMenuOpen((current) => !current)
                 }
                 className="flex items-center gap-2 rounded-full border border-blue-100 bg-white p-1 transition hover:bg-blue-50"
                 aria-label="Open student profile menu"
@@ -351,8 +352,7 @@ function NavbarContent() {
                   src={getProfileImage()}
                   alt={user.fullName}
                   onError={(event) => {
-                    event.currentTarget.src =
-                      "/dlogo.jpeg";
+                    event.currentTarget.src = "/dlogo.jpeg";
                   }}
                   className="h-10 w-10 rounded-full object-cover"
                 />
@@ -396,9 +396,7 @@ function NavbarContent() {
 
                     <Link
                       href="/student/profile"
-                      onClick={() =>
-                        setProfileMenuOpen(false)
-                      }
+                      onClick={() => setProfileMenuOpen(false)}
                       className="mt-2 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-blue-50 hover:text-[#0A66EC]"
                     >
                       <User size={18} />
@@ -407,9 +405,7 @@ function NavbarContent() {
 
                     <Link
                       href="/student/dashboard"
-                      onClick={() =>
-                        setProfileMenuOpen(false)
-                      }
+                      onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-blue-50 hover:text-[#0A66EC]"
                     >
                       <LayoutDashboard size={18} />
@@ -430,17 +426,11 @@ function NavbarContent() {
             </div>
           ) : (
             <>
-              <Link
-                href="/login"
-                className="dl-login-link"
-              >
+              <Link href="/login" className="dl-login-link">
                 Log in
               </Link>
 
-              <Link
-                href="/register"
-                className="dl-get-started"
-              >
+              <Link href="/register" className="dl-get-started">
                 <span>Start Learning</span>
                 <ArrowRight size={16} />
               </Link>
@@ -460,14 +450,9 @@ function NavbarContent() {
           }
           aria-expanded={menuOpen}
           aria-controls="dl-mobile-navigation"
-          onClick={() =>
-            setMenuOpen((current) => !current)
-          }
+          onClick={() => setMenuOpen((current) => !current)}
         >
-          <AnimatePresence
-            mode="wait"
-            initial={false}
-          >
+          <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={menuOpen ? "close" : "menu"}
               initial={{
@@ -488,11 +473,7 @@ function NavbarContent() {
               transition={{ duration: 0.15 }}
               className="dl-menu-icon"
             >
-              {menuOpen ? (
-                <X size={23} />
-              ) : (
-                <Menu size={23} />
-              )}
+              {menuOpen ? <X size={23} /> : <Menu size={23} />}
             </motion.span>
           </AnimatePresence>
         </button>
@@ -530,9 +511,7 @@ function NavbarContent() {
               aria-label="Mobile navigation"
             >
               {navLinks.map((link, index) => {
-                const isActive = isLinkActive(
-                  link.href
-                );
+                const isActive = isLinkActive(link.href);
 
                 return (
                   <motion.div
@@ -556,9 +535,7 @@ function NavbarContent() {
                       className={`dl-mobile-link ${
                         isActive ? "is-active" : ""
                       }`}
-                      aria-current={
-                        isActive ? "page" : undefined
-                      }
+                      aria-current={isActive ? "page" : undefined}
                     >
                       <span>{link.label}</span>
                       <ArrowRight size={17} />
@@ -584,8 +561,7 @@ function NavbarContent() {
                         src={getProfileImage()}
                         alt={user.fullName}
                         onError={(event) => {
-                          event.currentTarget.src =
-                            "/dlogo.jpeg";
+                          event.currentTarget.src = "/dlogo.jpeg";
                         }}
                         className="h-12 w-12 rounded-full object-cover"
                       />
@@ -616,9 +592,7 @@ function NavbarContent() {
                       className="dl-mobile-cta"
                     >
                       <GraduationCap size={19} />
-                      <span>
-                        Student Dashboard
-                      </span>
+                      <span>Student Dashboard</span>
                       <ArrowRight size={17} />
                     </Link>
 

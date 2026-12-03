@@ -242,11 +242,17 @@ function ProgrammeDetailsContent() {
 
   const fetchCourse = useCallback(
     async (signal?: AbortSignal) => {
-      if (!slug) return;
+      if (!slug) {
+        setCourse(null);
+        setError("Programme slug is missing from the URL.");
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      setError("");
 
       try {
-        setError("");
-
         const response = await fetch(
           `${API_BASE_URL}/courses/${encodeURIComponent(slug)}`,
           {
@@ -259,11 +265,23 @@ function ProgrammeDetailsContent() {
           }
         );
 
-        const result: ApiResponse = await response.json();
+        // Handle APIs that return an empty or non-JSON error response.
+        let result: ApiResponse;
+
+        try {
+          result = (await response.json()) as ApiResponse;
+        } catch {
+          throw new Error(
+            "The server returned an invalid response. Please try again."
+          );
+        }
 
         if (!response.ok || result.success === false) {
           throw new Error(
-            result.message || "Unable to load this programme."
+            result.message ||
+              (response.status === 404
+                ? "This programme could not be found."
+                : `Unable to load this programme (HTTP ${response.status}).`)
           );
         }
 
@@ -271,7 +289,13 @@ function ProgrammeDetailsContent() {
 
         if (!receivedCourse) {
           throw new Error(
-            "The course was not found in the API response."
+            "The course was not found in the API response. Check the GET /api/courses/:slug response."
+          );
+        }
+
+        if (receivedCourse.slug && receivedCourse.slug !== slug) {
+          throw new Error(
+            "The requested programme does not match the returned course."
           );
         }
 
@@ -289,6 +313,8 @@ function ProgrammeDetailsContent() {
             : [],
         };
 
+        if (signal?.aborted) return;
+
         setCourse(normalizedCourse);
         setOpenModules([0]);
       } catch (err) {
@@ -301,11 +327,14 @@ function ProgrammeDetailsContent() {
 
         console.error("Programme details error:", err);
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Something went wrong while loading this programme."
-        );
+        if (!signal?.aborted) {
+          setCourse(null);
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Something went wrong while loading this programme."
+          );
+        }
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
@@ -318,7 +347,6 @@ function ProgrammeDetailsContent() {
   useEffect(() => {
     const controller = new AbortController();
 
-    setLoading(true);
     void fetchCourse(controller.signal);
 
     return () => {
@@ -433,7 +461,6 @@ function ProgrammeDetailsContent() {
               <button
                 type="button"
                 onClick={() => {
-                  setLoading(true);
                   void fetchCourse();
                 }}
                 className="primary-btn"

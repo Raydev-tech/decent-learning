@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -7,10 +8,7 @@ import {
   Code2,
   GraduationCap,
   Mail,
-  MapPin,
 } from "lucide-react";
-
-const currentYear = new Date().getFullYear();
 
 const exploreLinks = [
   { label: "All Programmes", href: "/programmes" },
@@ -36,6 +34,8 @@ const learningLinks = [
 ];
 
 export default function Footer() {
+
+
   return (
     <footer className="dl-footer">
       <div className="dl-footer-container">
@@ -179,23 +179,6 @@ export default function Footer() {
             </div>
           </div>
         </div>
-
-        {/* Bottom bar */}
-        <div className="dl-footer-bottom">
-          <p>
-            © {currentYear} <strong>Decent Learning.</strong>{" "}
-            All rights reserved.
-          </p>
-
-          <p className="dl-footer-made">
-            <MapPin size={14} />
-            Built for curious minds and lifelong learners.
-          </p>
-
-          <Link href="/contact" className="dl-back-to-contact">
-            Get in touch <ArrowUpRight size={14} />
-          </Link>
-        </div>
       </div>
 
       {/* Footer styles */}
@@ -250,25 +233,22 @@ export default function Footer() {
         }
 
         /* CTA section */
-
         .dl-footer-cta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 32px;
-  padding: 40px;
-  margin-bottom: 65px;
-  border-radius: 24px;
-
-  background: linear-gradient(
-    135deg,
-    #084fb8 0%,
-    #0a66ec 55%,
-    #185ec1 100%
-  );
-
-  box-shadow: 0 20px 50px rgba(10, 102, 236, 0.2);
-}
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 32px;
+          padding: 40px;
+          margin-bottom: 65px;
+          border-radius: 24px;
+          background: linear-gradient(
+            135deg,
+            #084fb8 0%,
+            #0a66ec 55%,
+            #185ec1 100%
+          );
+          box-shadow: 0 20px 50px rgba(10, 102, 236, 0.2);
+        }
 
         .dl-cta-content {
           max-width: 650px;
@@ -329,7 +309,6 @@ export default function Footer() {
         }
 
         /* Footer grid */
-
         .dl-footer-grid {
           display: grid;
           grid-template-columns: 1.5fr 1fr 1.2fr 1.2fr;
@@ -338,7 +317,6 @@ export default function Footer() {
         }
 
         /* Brand */
-
         .dl-footer-logo {
           display: inline-flex;
           align-items: center;
@@ -401,7 +379,6 @@ export default function Footer() {
         }
 
         /* Social icons */
-
         .dl-footer-socials {
           display: flex;
           gap: 10px;
@@ -431,7 +408,6 @@ export default function Footer() {
         }
 
         /* Footer columns */
-
         .dl-footer-column h3 {
           margin-bottom: 22px;
           color: #0f172a;
@@ -477,7 +453,6 @@ export default function Footer() {
         }
 
         /* Contact */
-
         .dl-contact-intro {
           margin-bottom: 20px;
           color: #64748b;
@@ -532,7 +507,6 @@ export default function Footer() {
         }
 
         /* Bottom bar */
-
         .dl-footer-bottom {
           display: flex;
           align-items: center;
@@ -580,7 +554,6 @@ export default function Footer() {
         }
 
         /* Tablet */
-
         @media (max-width: 1024px) {
           .dl-footer-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -593,7 +566,6 @@ export default function Footer() {
         }
 
         /* Mobile */
-
         @media (max-width: 640px) {
           .dl-footer-container {
             padding: 45px 18px 20px;
@@ -648,7 +620,6 @@ export default function Footer() {
         }
 
         /* Small mobile */
-
         @media (max-width: 380px) {
           .dl-footer-cta h2 {
             font-size: 26px;
