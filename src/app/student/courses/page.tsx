@@ -415,12 +415,6 @@ export default function StudentCoursesPage() {
                 Keep practising, explore new areas of technology and turn what
                 you learn into real projects.
               </p>
-              <Link
-                href="/programmes"
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#0A66EC] transition hover:bg-blue-50"
-              >
-                Discover programmes <ArrowRight size={17} />
-              </Link>
             </div>
           </section>
 
