@@ -738,13 +738,6 @@ export default function StudentDashboardPage() {
                 practise what you learn, and work towards your technology career
                 goals.
               </p>
-
-              <Link
-                href="/programmes"
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#0A66EC] transition hover:bg-blue-50"
-              >
-                Explore courses <ArrowRight size={17} />
-              </Link>
             </div>
           </section>
 
