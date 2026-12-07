@@ -641,28 +641,9 @@ export default function StudentCoursesPage() {
 
                         <Link
                           href={`/student/learn/${encodeURIComponent(course.slug)}`}
-                          aria-label={`${
-                            course.status === "Completed"
-                              ? "Review"
-                              : course.status === "Not started"
-                                ? "Start learning"
-                                : "Continue learning"
-                          } ${course.title}`}
-                          className="mt-5 flex min-h-[52px] w-full touch-manipulation select-none items-center justify-center gap-2 rounded-xl bg-[#0A66EC] px-4 py-3 text-center text-sm font-bold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#185EC1] hover:shadow-lg hover:shadow-blue-200/60 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200"
+                          className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#0A66EC] px-5 py-3 text-sm font-bold text-[#0A66EC] transition-colors hover:bg-[#0A66EC] hover:text-white"
                         >
-                          <span>
-                            {course.status === "Completed"
-                              ? "Review course"
-                              : course.status === "Not started"
-                                ? "Start learning"
-                                : "Continue learning"}
-                          </span>
-
-                          <ArrowRight
-                            size={18}
-                            className="shrink-0"
-                            aria-hidden="true"
-                          />
+                          Continue learning <ArrowRight size={17} />
                         </Link>
                       </div>
                     </article>
